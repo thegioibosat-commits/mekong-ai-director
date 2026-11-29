@@ -1,12 +1,10 @@
 # Mekong AI Director V1.0
 
-Ứng dụng web độc lập quản lý và điều hướng sản xuất phim ngắn AI. Không sửa hoặc ảnh hưởng Mekong AI Video Studio V2.1.0.
+Trung tâm sản xuất phim ngắn AI: quản lý dự án, Chat AI (ChatGPT/Gemini/Muse), ảnh tham chiếu, prompt, sản xuất video qua Google Flow/Gemini, hậu kỳ FFmpeg phía máy chủ, quản lý chi phí và lịch đăng Facebook.
 
-## Chạy cục bộ
-`node server.js` rồi mở http://localhost:8080
+- Dữ liệu dự án, ảnh, video lưu bền vững phía máy chủ (Railway volume `/data`), đồng bộ iPhone/laptop.
+- Hậu kỳ FFmpeg máy chủ: ghép chồng mờ 0,5s/1s, nhạc nền, lời dẫn MP3, âm lượng từng nguồn, logo, xuất MP4 H.264 1080×1920.
+- API key (nếu có) chỉ đặt qua biến môi trường máy chủ: `OPENAI_API_KEY`, `GEMINI_API_KEY`. Không có khóa trong mã nguồn.
+- Chạy: `node server.js` (cần FFmpeg). Triển khai Railway bằng Dockerfile.
 
-## Dữ liệu
-Dữ liệu dự án lưu tự động trong trình duyệt (localStorage), video cảnh lưu trong IndexedDB trên cùng thiết bị/trình duyệt, có sao lưu/khôi phục JSON cho dữ liệu dự án.
-
-## Kết nối AI
-V1.0 không lưu API key trong frontend và không giả lập phản hồi AI. GPT/Muse/Gemini/Flow được dùng qua cơ chế chuyển giao gói câu lệnh + nút mở nền tảng; kết quả AI dán ngược vào mục Chat AI để nhập thành phân cảnh.
+Sao lưu/khôi phục: nút trong mục Quản lý dự án và Chi phí & cài đặt (ZIP đầy đủ).
