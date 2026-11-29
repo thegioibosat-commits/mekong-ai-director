@@ -8,3 +8,5 @@ Trung tâm sản xuất phim ngắn AI: quản lý dự án, Chat AI (ChatGPT/Ge
 - Chạy: `node server.js` (cần FFmpeg). Triển khai Railway bằng Dockerfile.
 
 Sao lưu/khôi phục: nút trong mục Quản lý dự án và Chi phí & cài đặt (ZIP đầy đủ).
+
+Trên Railway, đặt `DIRECTOR_PASSWORD` bằng một mật khẩu riêng, mạnh, trong Variables trước khi triển khai. Đăng nhập qua HTTPS với tên `director`. Giữ nguyên volume và đường dẫn dữ liệu hiện tại. Chat trực tiếp gửi yêu cầu và ngữ cảnh kịch bản bằng văn bản. Tệp đính kèm dùng cho chuyển giao thủ công. Chỉ đặt khóa API khi muốn bật nhà cung cấp tương ứng. Model tùy chọn qua `OPENAI_MODEL` và `GEMINI_MODEL`.
