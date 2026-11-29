@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mekong AI Director V1.0</title>
+<style>
+:root{--blue:#2563eb;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f6f8fc;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;position:sticky;top:0;z-index:20}
+header h1{font-size:19px;margin:0}header p{margin:2px 0 0;color:var(--mut);font-size:12px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:63px;z-index:19}
+nav button{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 14px;font-size:14px;min-height:44px}
+nav button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+main{max-width:980px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 14px;font-size:14px;min-height:46px;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.btn.small{min-height:40px;padding:8px 10px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.grid{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:#fff}
+label{font-size:13px;font-weight:600;color:#334155;display:block;margin:10px 0 5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:600}
+.badge.ok{background:#dcfce7;color:#166534}.badge.warn{background:#fef3c7;color:#92400e}.badge.bad{background:#fee2e2;color:#991b1b}
+.scene img,.scene video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#e2e8f0}
+.mut{color:var(--mut);font-size:13px}.prog{height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden}.prog i{display:block;height:100%;background:var(--blue)}
+dialog{border:none;border-radius:18px;max-width:560px;width:calc(100% - 24px);padding:20px}dialog::backdrop{background:rgba(15,23,42,.45)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#0f172a;color:#fff;padding:12px 16px;border-radius:12px;z-index:50;display:none;max-width:92vw}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:15px;margin:0 0 6px}
+</style>
+</head>
+<body>
+<header><h1>MEKONG AI DIRECTOR <span class="badge">V1.0</span></h1><p id="hdrSub">Trung tâm sản xuất phim ngắn AI · dữ liệu tự lưu trên thiết bị</p></header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast"></div>
+<script>
+const LS='mekongDirectorV1';
+const MENUS=[['chat','Chat AI'],['projects','Dự án phim'],['chars','Nhân vật'],['images','Ảnh tham chiếu'],['prompts','Kho câu lệnh'],['prod','Sản xuất video'],['post','Hậu kỳ'],['costs','Quản lý chi phí'],['settings','Cài đặt']];
+const COLORS=['Phim nhựa vàng hoài niệm','Vintage Cinematic 35mm','Nâu vàng ký ức','Điện ảnh chân thực','Tự nhiên như iPhone','Theo ảnh tham chiếu','Tùy chỉnh'];
+let S=load(); let view='projects';
+function load(){try{return JSON.parse(localStorage.getItem(LS))||def()}catch(e){return def()}}
+function def(){return{projects:[],activeId:'',lib:[],settings:{rules:'Khung hình dọc 9:16. Ảnh tham chiếu riêng từng cảnh, không ghép ảnh, không chữ, không watermark. Khóa khuôn mặt, giới tính, độ tuổi, kiểu tóc, trang phục. Đồng nhất phong màu. Phim miền Tây đúng văn hóa miền Tây Nam Bộ. Khóa giọng miền Tây Nam Bộ, tuyệt đối không giọng Bắc/miền Trung. Không tự thêm chữ, nhạc, phụ đề. Biểu cảm tự nhiên.',flowBudget:25000,flowDailyTarget:520,flowWarn:700,flowUsedCycle:'',flowPerVideo:'',geminiUsed:'',geminiLimit:'',geminiReset:''},schedule:{fanVideos:2,fanImages:1,perVideos:2,perImages:1}}}
+function save(){localStorage.setItem(LS,JSON.stringify(S));const p=proj();document.getElementById('hdrSub').textContent=p?('Dự án: '+p.title+' · '+p.id):'Trung tâm sản xuất phim ngắn AI · dữ liệu tự lưu trên thiết bị'}
+function proj(){return S.projects.find(p=>p.id===S.activeId)||S.projects[0]}
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Đã sao chép')}catch(e){toast('Không sao chép tự động được, hãy chọn và sao chép thủ công')}}
+function renderNav(){document.getElementById('nav').innerHTML=MENUS.map(m=>`<button class="${view===m[0]?'on':''}" onclick="go('${m[0]}')">${m[1]}</button>`).join('')}
+function go(v){view=v;render()}
+function render(){renderNav();save();const a=document.getElementById('app');({chat:vChat,projects:vProjects,chars:vChars,images:vImages,prompts:vPrompts,prod:vProd,post:vPost,costs:vCosts,settings:vSettings}[view])(a)}
+function progress(p){if(!p||!p.scenes.length)return 0;return Math.round(p.scenes.filter(s=>s.done).length/p.scenes.length*100)}
+function scenePrompt(p,s){return `Tạo video ${s.dur} giây, khung hình dọc 9:16, phong màu ${p.color}. ${s.content} Nhân vật: ${(p.characters||[]).map(c=>c.name+' ('+c.desc+')').join('; ')}. ${s.dialogue?('Thoại chuẩn giọng miền Tây Nam Bộ: "'+s.dialogue+'" '):'Không thoại. '}${p.music?'Có nhạc nền nhẹ.':'Không nhạc nền.'} Không chữ, không phụ đề, không watermark. Quy tắc: ${S.settings.rules}`}
+function handoff(p){return `MEKONG AI DIRECTOR — GÓI CHUYỂN GIAO DỰ ÁN ${p.id}\nTên phim: ${p.title}\nÝ tưởng: ${p.idea}\nCông cụ: ${p.tool}\nPhong màu: ${p.color}\nSố cảnh: ${p.scenes.length} · mỗi cảnh ${p.sceneDur}s · tổng ${p.scenes.length*p.sceneDur}s · Thoại: ${p.dialogue?'Có':'Không'} · Nhạc: ${p.music?'Có':'Không'} · Khung 9:16\nNhân vật: ${(p.characters||[]).map(c=>c.name+': '+c.desc).join('; ')||'Chưa có'}\nQuy tắc bắt buộc: ${S.settings.rules}\n\nHãy xây dựng kịch bản và trả kết quả theo đúng định dạng từng dòng:\nCảnh 1 | Tiêu đề | Nội dung hình ảnh | Lời thoại/lời dẫn | Prompt video hoàn chỉnh\nCảnh 2 | ...\nKhông thêm chữ, nhạc, phụ đề ngoài yêu cầu.`}
+function vChat(a){const p=proj();a.innerHTML=`<div class="card"><h2>Chat AI trung tâm</h2><p class="mut">GPT phụ trách sáng tạo · Muse phụ trách điều phối. API trực tiếp: <span class="badge warn">Chưa kết nối</span> — hệ thống dùng cơ chế chuyển giao câu lệnh và dữ liệu, không giả lập phản hồi AI.</p>
+<label>Chế độ</label><select id="mode"><option>GPT + Muse phối hợp</option><option>GPT — đạo diễn & sáng tạo</option><option>Muse — điều phối & thực hiện</option></select>
+<label>Ý tưởng / yêu cầu</label><textarea id="idea" rows="4" placeholder="Nhập ý tưởng video...">${p?esc(p.idea):''}</textarea>
+<div class="row" style="margin-top:10px"><button class="btn primary" onclick="newProjectDlg(document.getElementById('idea').value)">Tạo dự án từ ý tưởng</button>
+<button class="btn" onclick="copyText(handoff(proj()))">Sao chép gói chuyển giao</button>
+<a class="btn" target="_blank" href="https://chatgpt.com">Mở ChatGPT</a><a class="btn" target="_blank" href="https://gemini.google.com">Mở Gemini</a><a class="btn" target="_blank" href="https://labs.google/fx/tools/flow">Mở Flow</a></div></div>
+<div class="card"><h2>Nhận kết quả từ GPT / Muse</h2><p class="mut">Dán kết quả theo định dạng: Cảnh 1 | Tiêu đề | Nội dung | Thoại | Prompt</p><textarea id="importTxt" rows="7"></textarea><div class="row" style="margin-top:10px"><button class="btn ok" onclick="importResult()">Nhập vào dự án đang mở</button></div></div>`}
+function importResult(){const p=proj();if(!p)return toast('Chưa có dự án');const lines=document.getElementById('importTxt').value.split('\n').filter(x=>/Cảnh\s*\d+/i.test(x));if(!lines.length)return toast('Không tìm thấy dòng Cảnh nào');p.scenes=lines.map((l,i)=>{const q=l.split('|').map(x=>x.trim());return{id:'sc'+Date.now()+'_'+i,num:i+1,title:q[1]||('Cảnh '+(i+1)),content:q[2]||'',dialogue:q[3]||'',prompt:q[4]||'',dur:p.sceneDur,img:'',videoName:'',done:false}});save();toast('Đã nhập '+p.scenes.length+' cảnh');go('prod')}
+function vProjects(a){const p=proj();a.innerHTML=`<div class="card"><h2>Dự án phim</h2><div class="row"><button class="btn primary" onclick="newProjectDlg('')">+ Dự án mới</button><button class="btn" onclick="exportBackup()">Sao lưu dữ liệu</button><label class="btn">Khôi phục<input type="file" accept=".json" hidden onchange="importBackup(event)"></label></div>
+<p class="mut">Lịch hôm nay — Fanpage: ${S.schedule.fanVideos} video, ${S.schedule.fanImages} ảnh · Facebook cá nhân: ${S.schedule.perVideos} video, ${S.schedule.perImages} ảnh</p></div>`+
+(S.projects.length?S.projects.map(x=>`<div class="card"><h3>${esc(x.title)} <span class="badge">${x.id}</span> ${x.id===S.activeId?'<span class="badge ok">Đang mở</span>':''}</h3><p class="mut">${esc(x.tool)} · ${esc(x.color)} · ${x.scenes.length} cảnh · tổng ${x.scenes.length*x.sceneDur}s · ${x.channel||''} · ${x.posted?'Đã đăng':'Chưa đăng'}</p><div class="prog"><i style="width:${progress(x)}%"></i></div><p class="mut">Tiến độ ${progress(x)}%</p><div class="row"><button class="btn small primary" onclick="openProj('${x.id}')">Mở dự án</button><button class="btn small" onclick="togglePosted('${x.id}')">${x.posted?'Đánh dấu chưa đăng':'Đánh dấu đã đăng'}</button><button class="btn small" onclick="delProj('${x.id}')">Xóa</button></div></div>`).join(''):'<div class="card">Chưa có dự án. Bấm “+ Dự án mới”.</div>')+
+(p?`<div class="card"><h2>Kịch bản tổng thể — ${esc(p.title)}</h2><label>Ý tưởng</label><textarea rows="3" onchange="upd('idea',this.value)">${esc(p.idea)}</textarea><label>Kịch bản tổng thể</label><textarea rows="6" onchange="upd('script',this.value)">${esc(p.script||'')}</textarea></div>`:'')}
+function upd(k,v){const p=proj();if(p){p[k]=v;save()}}
+function openProj(id){S.activeId=id;save();go('prod')}
+function togglePosted(id){const p=S.projects.find(x=>x.id===id);p.posted=!p.posted;save();render()}
+function delProj(id){if(confirm('Xóa dự án này?')){S.projects=S.projects.filter(x=>x.id!==id);S.activeId=S.projects[0]?.id||'';save();render()}}
+function newProjectDlg(idea){const d=document.getElementById('dlg');d.innerHTML=`<h2>Tạo dự án mới</h2><label>Tên phim</label><input id="npTitle"><label>Ý tưởng</label><textarea id="npIdea" rows="3">${esc(idea||'')}</textarea>
+<label>A. Công cụ sản xuất</label><select id="npTool"><option>Google Flow/Veo</option><option>Gemini trực tiếp</option></select>
+<label>B. Phong màu</label><select id="npColor">${COLORS.map(c=>`<option>${c}</option>`).join('')}</select>
+<label>C. Hình thức câu lệnh</label><select id="npFmt"><option>Gộp tất cả video trong một câu lệnh</option><option>Tách riêng từng video để sao chép</option></select>
+<label>Kênh đăng</label><select id="npChannel"><option>Fanpage</option><option>Facebook cá nhân</option></select>
+<label>D. Số lượng cảnh</label><input id="npScenes" type="number" value="8" min="1" max="30">
+<label>Thời lượng mỗi cảnh (giây)</label><input id="npDur" type="number" value="8" min="1" max="30">
+<label>Thoại</label><select id="npDlg"><option value="1">Có thoại</option><option value="0">Không thoại</option></select>
+<label>Nhạc</label><select id="npMus"><option value="0">Không nhạc</option><option value="1">Có nhạc</option></select>
+<p class="mut">Khung hình mặc định 9:16. Sau khi tạo, dùng Chat AI để chuyển giao cho GPT/Muse xây dựng nội dung chi tiết.</p>
+<div class="row"><button class="btn primary" onclick="createProject()">Xác nhận tạo dự án</button><button class="btn" onclick="document.getElementById('dlg').close()">Hủy</button></div>`;d.showModal()}
+function createProject(){const n=Math.max(1,+document.getElementById('npScenes').value||8),dur=Math.max(1,+document.getElementById('npDur').value||8);const p={id:'MD-'+Date.now().toString(36).toUpperCase(),title:document.getElementById('npTitle').value||'Dự án chưa đặt tên',idea:document.getElementById('npIdea').value,script:'',tool:document.getElementById('npTool').value,color:document.getElementById('npColor').value,format:document.getElementById('npFmt').value,channel:document.getElementById('npChannel').value,sceneDur:dur,dialogue:document.getElementById('npDlg').value==='1',music:document.getElementById('npMus').value==='1',characters:[],posted:false,scenes:Array.from({length:n},(_,i)=>({id:'sc'+Date.now()+'_'+i,num:i+1,title:'Cảnh '+(i+1),content:'',dialogue:'',prompt:'',dur,img:'',videoName:'',done:false}))};S.projects.unshift(p);S.activeId=p.id;save();document.getElementById('dlg').close();toast('Đã tạo dự án '+p.id);go('chat')}
+function vChars(a){const p=proj();if(!p)return a.innerHTML='<div class="card">Chưa có dự án.</div>';a.innerHTML=`<div class="card"><h2>Nhân vật — ${esc(p.title)}</h2><div class="row"><button class="btn primary" onclick="addChar()">+ Thêm nhân vật</button></div></div>`+(p.characters||[]).map((c,i)=>`<div class="card"><label>Tên nhân vật</label><input value="${esc(c.name)}" onchange="updChar(${i},'name',this.value)"><label>Nhận diện: khuôn mặt, tuổi, tóc, trang phục</label><textarea rows="3" onchange="updChar(${i},'desc',this.value)">${esc(c.desc)}</textarea><button class="btn small" onclick="delChar(${i})">Xóa nhân vật</button></div>`).join('')}
+function addChar(){proj().characters.push({name:'Nhân vật mới',desc:''});save();render()}
+function updChar(i,k,v){proj().characters[i][k]=v;save()}
+function delChar(i){proj().characters.splice(i,1);save();render()}
+function sceneCard(p,s,i,full){const pr=s.prompt||scenePrompt(p,s);return `<div class="card scene"><h3>Cảnh ${s.num}: ${esc(s.title)} ${s.done?'<span class="badge ok">Hoàn thành</span>':''}</h3>${s.img?`<img src="${s.img}">`:'<div class="mut">Chưa có ảnh tham chiếu</div>'}
+<label>Nội dung cảnh</label><textarea rows="2" onchange="updScene(${i},'content',this.value)">${esc(s.content)}</textarea>
+<label>Lời thoại / lời dẫn</label><textarea rows="2" onchange="updScene(${i},'dialogue',this.value)">${esc(s.dialogue)}</textarea>
+<label>Câu lệnh video</label><textarea rows="4" onchange="updScene(${i},'prompt',this.value)">${esc(pr)}</textarea>
+<div class="row" style="margin-top:8px">
+<label class="btn small">${s.img?'Thay ảnh':'Tạo ảnh'}<input type="file" accept="image/*" hidden onchange="setImg(event,${i})"></label>
+<button class="btn small" onclick="copyText(scenePrompt(proj(),proj().scenes[${i}]));window.open('https://gemini.google.com','_blank')">Tạo ảnh bằng Gemini</button>
+<button class="btn small" onclick="copyText(document.querySelectorAll('.scene textarea')[${i*3+2}].value)">Sao chép câu lệnh</button>
+<button class="btn small" onclick="copyText(handoff(proj()));window.open('https://chatgpt.com','_blank')">Chuyển sang GPT</button>
+<button class="btn small" onclick="copyText(handoff(proj()));toast('Đã sao chép gói cho Muse')">Chuyển sang Muse</button>
+<a class="btn small" target="_blank" href="https://labs.google/fx/tools/flow">Mở Flow</a><a class="btn small" target="_blank" href="https://gemini.google.com">Mở Gemini</a>
+<label class="btn small">${s.videoName?'Thay thế video':'Nhập video'}<input type="file" accept="video/*" hidden onchange="setVideo(event,${i})"></label>
+${s.videoName?`<button class="btn small" onclick="playVideo(${i})">Xem video</button>`:''}
+<button class="btn small ok" onclick="toggleDone(${i})">${s.done?'Bỏ hoàn thành':'Đánh dấu hoàn thành'}</button></div>
+<div id="vid${i}"></div><p class="mut">${s.videoName?('Video: '+esc(s.videoName)):'Chưa nhập video'}</p></div>`}
+function updScene(i,k,v){proj().scenes[i][k]=v;save()}
+function toggleDone(i){const s=proj().scenes[i];s.done=!s.done;save();render()}
+function setImg(ev,i){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const sc=Math.min(1,720/im.width);c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);proj().scenes[i].img=c.toDataURL('image/jpeg',.82);save();render()};im.src=r.result};r.readAsDataURL(f)}
+const vids={};
+function setVideo(ev,i){const f=ev.target.files[0];if(!f)return;vids[proj().scenes[i].id]=URL.createObjectURL(f);proj().scenes[i].videoName=f.name;save();render()}
+function playVideo(i){const s=proj().scenes[i];document.getElementById('vid'+i).innerHTML=vids[s.id]?`<video controls src="${vids[s.id]}"></video>`:'<p class="mut">Video đã nhập ở phiên trước cần nhập lại để xem (trình duyệt không giữ tệp lớn).</p>'}
+function vImages(a){const p=proj();if(!p)return a.innerHTML='<div class="card">Chưa có dự án.</div>';a.innerHTML=`<div class="card"><h2>Ảnh tham chiếu — ${esc(p.title)}</h2><p class="mut">Mỗi cảnh một ảnh riêng, không ghép ảnh, không chữ, không watermark.</p></div><div class="grid">`+p.scenes.map((s,i)=>sceneCard(p,s,i)).join('')+'</div>'}
+function vProd(a){const p=proj();if(!p)return a.innerHTML='<div class="card">Chưa có dự án.</div>';a.innerHTML=`<div class="card"><h2>Sản xuất video — ${esc(p.title)}</h2><p class="mut">${esc(p.tool)} · ${esc(p.format)} · Tiến độ ${progress(p)}%</p><div class="row"><button class="btn primary" onclick="copyText(allPrompts())">Sao chép tất cả câu lệnh</button><a class="btn" target="_blank" href="https://labs.google/fx/tools/flow">Mở Flow</a><a class="btn" target="_blank" href="https://gemini.google.com">Mở Gemini</a></div></div><div class="grid">`+p.scenes.map((s,i)=>sceneCard(p,s,i)).join('')+'</div>'}
+function allPrompts(){const p=proj();return p.scenes.map(s=>`--- CẢNH ${s.num}: ${s.title} ---\n${s.prompt||scenePrompt(p,s)}`).join('\n\n')}
+function vPrompts(a){a.innerHTML=`<div class="card"><h2>Kho câu lệnh</h2><label>Câu lệnh mới</label><textarea id="libTxt" rows="4"></textarea><div class="row" style="margin-top:8px"><button class="btn primary" onclick="addLib()">Lưu câu lệnh</button><button class="btn" onclick="copyText(allPrompts())">Sao chép câu lệnh dự án</button></div></div>`+S.lib.map((t,i)=>`<div class="card"><p>${esc(t)}</p><div class="row"><button class="btn small" onclick="copyText(S.lib[${i}])">Sao chép</button><button class="btn small" onclick="S.lib.splice(${i},1);save();render()">Xóa</button></div></div>`).join('')}
+function addLib(){const t=document.getElementById('libTxt').value.trim();if(t){S.lib.unshift(t);save();render()}}
+function vPost(a){const p=proj();if(!p)return a.innerHTML='<div class="card">Chưa có dự án.</div>';a.innerHTML=`<div class="card"><h2>Hậu kỳ — ${esc(p.title)}</h2><p class="mut">Ghép các cảnh đã nhập video theo thứ tự dưới đây. Xuất video dọc 9:16 và tải về iPhone.</p><label>Chuyển cảnh chồng mờ</label><select id="fade"><option value="0">Không chồng mờ</option><option value="0.5">0,5 giây</option><option value="1">1 giây</option></select><label>Âm thanh gốc</label><select id="keepAudio"><option value="1">Giữ âm thanh gốc</option><option value="0">Tắt âm thanh gốc</option></select><div class="row" style="margin-top:10px"><button class="btn primary" onclick="exportMerged()">Ghép & xuất video</button></div><div id="exportOut"></div></div>`+p.scenes.map((s,i)=>`<div class="card"><h3>${i+1}. Cảnh ${s.num}: ${esc(s.title)}</h3><p class="mut">${s.videoName?esc(s.videoName):'Chưa nhập video'}</p><div class="row"><button class="btn small" onclick="moveScene(${i},-1)">↑ Lên</button><button class="btn small" onclick="moveScene(${i},1)">↓ Xuống</button><label class="btn small">Nhập/thay video<input type="file" accept="video/*" hidden onchange="setVideo(event,${i})"></label></div></div>`).join('')}
+function moveScene(i,d){const p=proj();const j=i+d;if(j<0||j>=p.scenes.length)return;[p.scenes[i],p.scenes[j]]=[p.scenes[j],p.scenes[i]];save();render()}
+async function exportMerged(){const p=proj();const list=p.scenes.filter(s=>vids[s.id]);if(!list.length)return toast('Chưa có video nào để ghép');toast('Đang ghép video...');const cv=document.createElement('canvas');cv.width=720;cv.height=1280;const ctx=cv.getContext('2d');const stream=cv.captureStream(30);const rec=new MediaRecorder(stream);const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);const done=new Promise(r=>rec.onstop=r);rec.start();const fade=+document.getElementById('fade').value;let prev=null;for(const s of list){const v=document.createElement('video');v.src=vids[s.id];v.muted=true;await new Promise(r=>v.onloadedmetadata=r);await v.play();const t0=performance.now();await new Promise(res=>{const draw=()=>{const el=(performance.now()-t0)/1000;ctx.globalAlpha=1;ctx.drawImage(v,0,0,720,1280);if(prev&&fade&&el<fade){ctx.globalAlpha=1-el/fade;ctx.drawImage(prev,0,0,720,1280);ctx.globalAlpha=1}if(v.ended)return res();requestAnimationFrame(draw)};draw()});prev=v}rec.stop();await done;const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});const url=URL.createObjectURL(blob);document.getElementById('exportOut').innerHTML=`<video controls style="width:100%;aspect-ratio:9/16" src="${url}"></video><a class="btn ok" download="${esc(p.title)}-hoan-chinh.webm" href="${url}">Tải video hoàn chỉnh</a>`;toast('Đã ghép xong')}
+function vCosts(a){const s=S.settings;const p=proj();const used=+s.flowUsedCycle||0,per=+s.flowPerVideo||0,n=p?p.scenes.length:0;const exp=per*n;const rem=s.flowBudget-used;const remAfter=rem-exp;a.innerHTML=`<div class="card"><h2>Google Flow / AI Ultra</h2><p class="mut">Số liệu thực tế từ Flow: <span class="badge warn">Chưa xác minh tự động</span> — nhập thủ công khi đọc được trên Flow. Không tự tiêu credit khi chưa phê duyệt.</p>
+<label>Ngân sách mỗi chu kỳ tháng (credit)</label><input type="number" value="${s.flowBudget}" onchange="updSet('flowBudget',+this.value)">
+<label>Mục tiêu credit/ngày</label><input type="number" value="${s.flowDailyTarget}" onchange="updSet('flowDailyTarget',+this.value)">
+<label>Ngưỡng cảnh báo credit/ngày</label><input type="number" value="${s.flowWarn}" onchange="updSet('flowWarn',+this.value)">
+<label>Credit đã dùng chu kỳ này (nhập thủ công)</label><input type="number" value="${s.flowUsedCycle}" onchange="updSet('flowUsedCycle',this.value)">
+<label>Credit mỗi video (nhập thủ công)</label><input type="number" value="${s.flowPerVideo}" onchange="updSet('flowPerVideo',this.value)">
+<p>Credit hiện còn (ước tính từ số nhập): <b>${rem}</b> · Dự kiến dùng cho dự án: <b>${exp}</b> · Dự kiến còn lại: <b>${remAfter}</b></p></div>
+<div class="card"><h2>Gemini</h2><p class="mut">Hạn mức thực tế: <span class="badge warn">Chưa xác minh tự động</span> — nhập thủ công từ trang hạn mức Gemini.</p>
+<label>Hạn mức trong ngày</label><input value="${esc(s.geminiLimit)}" onchange="updSet('geminiLimit',this.value)">
+<label>Đã sử dụng</label><input value="${esc(s.geminiUsed)}" onchange="updSet('geminiUsed',this.value)">
+<label>Ngày giờ đặt lại (giờ Việt Nam)</label><input value="${esc(s.geminiReset)}" onchange="updSet('geminiReset',this.value)"></div>`}
+function updSet(k,v){S.settings[k]=v;save();render()}
+function vSettings(a){a.innerHTML=`<div class="card"><h2>Cài đặt</h2><label>Quy tắc sản xuất mặc định</label><textarea rows="8" onchange="S.settings.rules=this.value;save()">${esc(S.settings.rules)}</textarea>
+<label>Lịch Fanpage: số video/ngày</label><input type="number" value="${S.schedule.fanVideos}" onchange="S.schedule.fanVideos=+this.value;save()">
+<label>Lịch Fanpage: số ảnh/ngày</label><input type="number" value="${S.schedule.fanImages}" onchange="S.schedule.fanImages=+this.value;save()">
+<label>Lịch Facebook cá nhân: số video/ngày</label><input type="number" value="${S.schedule.perVideos}" onchange="S.schedule.perVideos=+this.value;save()">
+<label>Lịch Facebook cá nhân: số ảnh/ngày</label><input type="number" value="${S.schedule.perImages}" onchange="S.schedule.perImages=+this.value;save()">
+<p class="mut">Kết nối GPT/Muse API trực tiếp: Chưa kết nối (không lưu API key trong trình duyệt). Ứng dụng dùng chuyển giao câu lệnh thủ công qua ChatGPT, Gemini và Flow. Không lưu mật khẩu tài khoản.</p>
+<div class="row"><button class="btn" onclick="exportBackup()">Sao lưu dữ liệu</button><label class="btn">Khôi phục<input type="file" accept=".json" hidden onchange="importBackup(event)"></label></div></div>`}
+function exportBackup(){const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mekong-ai-director-backup.json';a.click()}
+function importBackup(ev){const f=ev.target.files[0];if(!f)return;f.text().then(t=>{S=JSON.parse(t);save();render();toast('Đã khôi phục dữ liệu')})}
+render();
+</script>
+</body>
+</html>
