@@ -112,7 +112,7 @@ async function postprocess(body){
   if(st.musicUrl)addAudio(st.musicUrl,st.musicVol,st.musicFadeIn,st.musicFadeOut);
   if(st.narrationUrl)addAudio(st.narrationUrl,st.narrVol,st.narrFadeIn,st.narrFadeOut);
   let logoIdx=-1;if(st.logo&&st.logoUrl){args.push('-protocol_whitelist','file','-format_whitelist','mov,matroska,webm,mpegts,avi,mp3,wav,aac,ogg,flac,image2,png_pipe,jpeg_pipe,webp_pipe,gif','-i',mediaFile(st.logoUrl,['files']));logoIdx=idx++}
-  let fc='';let vmap='[0:v]';
+  let fc='';let vmap='0:v';
   if(st.logo){
     const lsize=Math.round(clampNum(st.logoSize,40,600,170));
     const lop=clampNum(st.logoOpacity,0,1,0.55);
