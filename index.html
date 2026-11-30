@@ -173,11 +173,26 @@ function aiRequest(kind){
   return ctx+'\n\nHãy hỗ trợ phát triển dự án phim này.';
 }
 function parseAIJson(text){
-  let t=String(text||'').trim().replace(/```json/gi,'').replace(/```/g,'').trim();
+  let t=String(text||'').replace(/```json/gi,'').replace(/```/g,'').trim();
+  t=t.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+  const tries=[t];
   const a=t.indexOf('['),b=t.indexOf('{');
   const start=(a>=0&&(b<0||a<b))?a:b;
-  if(start>0)t=t.slice(start);
-  return JSON.parse(t);
+  const end=Math.max(t.lastIndexOf(']'),t.lastIndexOf('}'));
+  if(start>=0&&end>start)tries.push(t.slice(start,end+1));
+  for(const cand of tries){
+    try{return JSON.parse(cand)}catch(e){}
+    try{return JSON.parse(cand.replace(/,\s*([}\]])/g,'$1'))}catch(e){}
+  }
+  throw new Error('JSON không đọc được');
+}
+function aiArray(data,keys){
+  if(Array.isArray(data))return data;
+  if(data&&typeof data==='object'){
+    for(const k of keys)if(Array.isArray(data[k]))return data[k];
+    return [data];
+  }
+  return [];
 }
 async function runAI(kind,provider){
   const p=P();toast('Đang gọi AI…');
@@ -189,30 +204,47 @@ function importAI(kind,silent){
   try{
     const data=parseAIJson(text);
     if(kind==='variants'){
-      const arr=Array.isArray(data)?data:[data];
+      const arr=aiArray(data,['variants','stories','bienThe']);
+      if(!arr.length)throw new Error('Không thấy biến thể nào');
       arr.forEach(v=>p.variants.push(Object.assign(blankVariant(),v)));
       toast('Đã nhập '+arr.length+' biến thể câu chuyện');
     }else if(kind==='visuals'){
-      const arr=Array.isArray(data)?data:[data];
+      const arr=aiArray(data,['visuals','directions','huongHinhAnh']);
+      if(!arr.length)throw new Error('Không thấy hướng hình ảnh nào');
       arr.forEach(v=>p.visuals.push(Object.assign(blankVisual(),v)));
       toast('Đã nhập '+arr.length+' hướng hình ảnh');
     }else if(kind==='scenes'){
-      const arr=Array.isArray(data)?data:[data];
+      const arr=aiArray(data,['scenes','phanCanh','canh']);
+      if(!arr.length)throw new Error('Không thấy cảnh nào');
+      const old=p.scenes;
       p.scenes=arr.map((s,i)=>{
-        const sc=blankScene(i+1);
-        sc.analysis={setting:s.setting||'',want:s.want||'',action:s.action||'',change:s.change||'',acting:s.acting||'',camera:s.camera||'',sound:s.sound||'',closing:s.closing||'',link:s.link||'',duration:+s.duration||8};
-        if(Array.isArray(s.variants))sc.variants=s.variants.slice(0,3).map(v=>({id:uid('sv'),imageUrl:'',content:v.content||'',duration:+v.duration||sc.analysis.duration,imagePrompt:v.imagePrompt||''}));
-        while(sc.variants.length<3)sc.variants.push(blankSceneVariant());
+        const prev=old[i]||blankScene(i+1);
+        const sc=Object.assign({},prev);
+        sc.num=i+1;
+        sc.analysis={setting:s.setting||s.boiCanh||prev.analysis.setting||'',want:s.want||s.mongMuon||'',action:s.action||s.hanhDong||'',change:s.change||s.bienChuyen||'',acting:s.acting||s.dienXuat||'',camera:s.camera||s.gocMay||'',sound:s.sound||s.amThanh||'',closing:s.closing||s.hinhKet||'',link:s.link&&typeof s.link==='string'&&!s.link.endsWith('.mp4')?s.link:(s.lienKet||''),duration:+s.duration||+s.thoiLuong||8};
+        const vars=Array.isArray(s.variants)?s.variants:(Array.isArray(s.phuongAn)?s.phuongAn:[]);
+        if(vars.length){
+          sc.variants=vars.slice(0,3).map((v,j)=>{
+            const pv=(prev.variants||[])[j]||blankSceneVariant();
+            if(typeof v==='string')return{id:pv.id,imageUrl:pv.imageUrl||'',content:v,duration:sc.analysis.duration};
+            return{id:pv.id,imageUrl:v.imageUrl||pv.imageUrl||'',content:v.content||v.noiDung||v.description||'',duration:+v.duration||sc.analysis.duration,imagePrompt:v.imagePrompt||''};
+          });
+          while(sc.variants.length<3)sc.variants.push(blankSceneVariant());
+          if(!sc.variants.find(v=>v.id===sc.selectedVariantId))sc.selectedVariantId=sc.variants[0].id;
+        }else if(s.content||s.noiDung){
+          sc.variants[0].content=s.content||s.noiDung;
+        }
         return sc;
       });
-      toast('Đã nhập '+arr.length+' cảnh');
+      toast('Đã nhập '+arr.length+' cảnh, video và ảnh đã có được giữ nguyên');
     }else if(kind==='publish'){
-      p.publish.titles=Array.isArray(data.titles)?data.titles.slice(0,5):[];
-      p.publish.narration=data.narration||'';p.publish.fbPost=data.fbPost||'';p.publish.fanpage=data.fanpage||'';p.publish.personal=data.personal||'';p.publish.coverIdea=data.coverIdea||'';p.publish.hashtags=data.hashtags||'';
+      const d=Array.isArray(data)?(data[0]||{}):data;
+      p.publish.titles=Array.isArray(d.titles)?d.titles.slice(0,5):p.publish.titles;
+      p.publish.narration=d.narration||p.publish.narration;p.publish.fbPost=d.fbPost||p.publish.fbPost;p.publish.fanpage=d.fanpage||p.publish.fanpage;p.publish.personal=d.personal||p.publish.personal;p.publish.coverIdea=d.coverIdea||p.publish.coverIdea;p.publish.hashtags=d.hashtags||p.publish.hashtags;
       toast('Đã nhập nội dung xuất bản');
     }
     save();render();
-  }catch(e){toast('Không đọc được kết quả. Hãy dán JSON đúng cấu trúc yêu cầu.')}
+  }catch(e){toast('Không đọc được kết quả AI. Hãy kiểm tra lại đoạn JSON vừa dán, nội dung vẫn được giữ nguyên để bạn sửa.')}
 }
 async function genImage(prompt,cb){
   try{toast('Đang tạo ảnh AI…');const r=await api('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});cb(r.url);save();render();toast('Đã tạo ảnh')}catch(e){toast(e.message)}
