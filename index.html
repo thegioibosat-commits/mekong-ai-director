@@ -180,9 +180,28 @@ function parseAIJson(text){
   const start=(a>=0&&(b<0||a<b))?a:b;
   const end=Math.max(t.lastIndexOf(']'),t.lastIndexOf('}'));
   if(start>=0&&end>start)tries.push(t.slice(start,end+1));
+  const sanitize=c=>{
+    let out='',inStr=false,esc=false;
+    for(const ch of c){
+      if(inStr){
+        if(esc){out+=ch;esc=false;continue}
+        if(ch==='\\'){out+=ch;esc=true;continue}
+        if(ch==='"'){out+=ch;inStr=false;continue}
+        if(ch==='\n'){out+='\\n';continue}
+        if(ch==='\r'){continue}
+        if(ch==='\t'){out+='\\t';continue}
+        out+=ch;
+      }else{
+        if(ch==='"')inStr=true;
+        out+=ch;
+      }
+    }
+    return out;
+  };
   for(const cand of tries){
     try{return JSON.parse(cand)}catch(e){}
     try{return JSON.parse(cand.replace(/,\s*([}\]])/g,'$1'))}catch(e){}
+    try{return JSON.parse(sanitize(cand).replace(/,\s*([}\]])/g,'$1'))}catch(e){}
   }
   throw new Error('JSON không đọc được');
 }
