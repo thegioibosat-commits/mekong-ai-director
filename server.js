@@ -47,7 +47,7 @@ function volume(value,fallback){
   return value===undefined||!Number.isFinite(Number(value))?fallback:Math.max(0,Math.min(1,Number(value)));
 }
 function safeName(s){return String(s||'file').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(0,120)||'file'}
-function run(cmd,args,cwd){return new Promise((res,rej)=>{execFile(cmd,args,{maxBuffer:50*1024*1024,timeout:600000,cwd},(e,so,se)=>e?rej(new Error((se||e.message||'').slice(-2000))):res(so))})}
+function run(cmd,args,cwd){return new Promise((res,rej)=>{execFile(cmd,args,{maxBuffer:50*1024*1024,timeout:600000,cwd},(e,so,se)=>e?rej(Object.assign(new Error((se||e.message||'').slice(-1200)),{status:422})):res(so))})}
 async function probe(file){const o=await run('ffprobe',['-v','error','-protocol_whitelist','file','-format_whitelist','mov,matroska,webm,mpegts,avi,mp3,wav,aac,ogg,flac,image2,png_pipe,jpeg_pipe,webp_pipe,gif','-show_entries','format=duration','-show_entries','stream=codec_type,width,height,duration','-of','json',file]);return JSON.parse(o)}
 const GRADE_FILTERS={
   nostalgic_amber:"colorbalance=rs=0.05:gs=0.015:bs=-0.055,eq=saturation=0.92:contrast=1.03",
@@ -309,7 +309,7 @@ const server=http.createServer(async(req,res)=>{
     return send(res,404,{error:'Không tìm thấy'});
   }catch(e){
     const status=e.status||(e instanceof SyntaxError?400:500);
-    console.error('Director request failed:',e.name,status);
+    console.error('Director request failed:',e.name,status,String(e.message||'').slice(-1500));
     send(res,status,{error:status===500?'Không xử lý được yêu cầu. Kiểm tra tệp và thông số rồi thử lại.':(status===400?'Dữ liệu không hợp lệ':e.message)});
   }
 });
