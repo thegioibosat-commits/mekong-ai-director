@@ -541,7 +541,9 @@ def mix_background(video, music, dst, music_volume=0.25, original_volume=1.0,
             "-map", "0:v", "-map", "[aout]", "-t", str(dur)]
     if preset:
         args += ["-vf", fill_filter()] + reels_video_args()
-    args += aac_args() + [dst]
+    else:
+        args += ["-c:v", "copy"]  # hình đã đúng chuẩn: không nén lại
+    args += aac_args() + ["-movflags", "+faststart", dst]
     run_ffmpeg(args, dur, progress_cb, cancel_event)
     return [dst]
 

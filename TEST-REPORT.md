@@ -296,3 +296,19 @@ Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chí
   xoá cả cặp gốc, xoá cả mục lịch sử xoá file kết quả, bảo vệ tác vụ
   đang chạy 409, health/MP3/probe MP4 trực tiếp/giao diện sáng/ảnh bìa/
   Lưu vào Ảnh đều đạt.
+
+## Kho MP3 + đề xuất ghép nhạc (2026-12-13)
+- Mục 5. Kho MP3 + nút Kho MP3 ở thanh dưới: tải MP3 nhiều file vào kho
+  (`DATA_DIR/mp3_library` + metadata JSON, trần 1024 MB, giữ tới khi tự xoá,
+  không bị dọn retention), nghe thử, "Dùng làm nhạc nền", Xoá có xác nhận,
+  hiện tổng số file/dung lượng. Trùng nội dung (hash) không lưu trùng.
+- Tự lưu vào kho: MP3 tách từ video, giọng/nhạc Demucs, MP3 tải từ link,
+  ghép nhạc. Lưu nguyên bản, không nén lại.
+- Ghép video / xuất Reels HD khi kho có nhạc và chưa chọn nhạc nền: hiện
+  bảng "Ghép nhạc từ Kho MP3 vào video không?" nghe thử từng file, Chọn file
+  này / Không ghép nhạc; từ chối thì ghép như cũ, không hỏi lại cùng lượt ghép.
+  Nhạc tự lặp/cắt theo độ dài video, âm lượng nhạc/tiếng gốc độc lập.
+- Kiểm thử local thật: upload MP3 vào kho + chặn file không phải MP3, dedupe,
+  phát MP3 200 audio/mpeg, chưa đăng nhập 401, tách MP3 tự vào kho (1→2 file),
+  ghép 2 video + nhạc kho: 5,54s AAC, năng lượng 220 Hz −42,2 dB so với
+  −61,0 dB khi không ghép; xoá khỏi kho xong phát lại 404; SSRF probe bị chặn.

@@ -57,7 +57,11 @@ img{max-width:100%;height:auto}video,audio{width:100%;max-width:100%;max-height:
 .ok{color:var(--ok);font-weight:700;overflow-wrap:anywhere}
 .file button,.file a.dl{flex:1}
 nav.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px rgba(90,52,24,.12)}
-nav.bottomnav a{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--brown);text-decoration:none;font-size:13px;font-weight:700;border-radius:12px;padding:4px 2px}
+nav.bottomnav a{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--brown);text-decoration:none;font-size:12px;font-weight:700;border-radius:12px;padding:4px 1px;white-space:nowrap}
+.sheet{position:fixed;inset:0;z-index:90;background:rgba(60,38,12,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheetbox{background:#FFF7E8;width:100%;max-width:640px;max-height:86dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheetbox h3{margin-top:0}
+.chosenmusic{background:#dff2e6;border:1px solid #9fd3b4;border-radius:14px;padding:12px;margin:10px 0;font-weight:700;color:#0f5132}
 nav.bottomnav a span{font-size:19px;line-height:1}
 nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--acc)}
 @media(max-width:640px){h1{font-size:19px}header,main{width:100%;max-width:100%}button,a.dl{width:100%}
@@ -100,6 +104,7 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 
 <section class="card" id="sec-process"><h3>4. Xử lý</h3>
 <div class="sub">File đầu vào đang chọn (theo thứ tự ở mục 2):</div><div class="strip" id="processInputs"></div>
+<div id="chosenMusic"></div>
 <label>Chức năng</label>
 <select id="op">
 <option value="extract_mp3">Tách MP3 từ video</option>
@@ -140,7 +145,14 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 <p><button id="runBtn">Bắt đầu xử lý</button><div class="sub">Xử lý từng tác vụ một để máy không quá tải. Xong sẽ hiện nút tải lớn để lưu về iPhone (chạm giữ video rồi chọn Lưu nếu Safari hỏi).</div></p>
 <div id="jobBox"></div></section>
 
-<section class="card" id="sec-history"><h3>5. Lịch sử dự án</h3><div id="history"></div>
+<section class="card" id="sec-mp3"><h3>5. Kho MP3</h3>
+<div class="sub">Lưu nhạc để ghép vào video bất cứ lúc nào. MP3 tách từ video, giọng/nhạc tách bằng Demucs và MP3 tải từ link sẽ tự vào kho. File trong kho giữ tới khi sếp tự xoá.</div>
+<div class="sub" id="mp3Total"></div>
+<input type="file" id="mp3Picker" multiple accept=".mp3,audio/mpeg">
+<button id="mp3UploadBtn" style="width:100%;min-height:58px;margin-top:10px">Tải MP3 vào kho</button> <span id="mp3Msg"></span>
+<div id="mp3List"></div></section>
+
+<section class="card" id="sec-history"><h3>6. Lịch sử dự án</h3><div id="history"></div>
 <p><button class="ghost" id="cleanBtn">Dọn file tạm</button></p></section>
 </main>
 <nav class="bottomnav" aria-label="Điều hướng chính">
@@ -148,6 +160,7 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 <a href="#sec-download"><span>⬇</span>Tải link</a>
 <a href="#sec-preview"><span>▶</span>Xem trước</a>
 <a href="#sec-process"><span>✂</span>Xử lý</a>
+<a href="#sec-mp3"><span>♪</span>Kho MP3</a>
 <a href="#sec-history"><span>☰</span>Lịch sử</a>
 </nav>
 <script>
@@ -179,6 +192,56 @@ function thumbHtml(f,onclick,small){const cls="thumbwrap"+(small?" small":"");
  if(f?.is_audio)return `<button type="button" class="${cls} audio" ${onclick?`onclick="${onclick}"`:""} aria-label="Nghe ${dispName(f)}"><span>♪</span>Âm thanh</button>`;
  return `<button type="button" class="${cls} audio" ${onclick?`onclick="${onclick}"`:""}><span>▣</span>File</button>`}
 let uploads=[],outputs=[],order=[],currentJob=null,poller=null;
+let mp3Tracks=[],selectedMusic=null,declinedMergeKey="";
+async function loadMp3Library(){try{const d=await api("/api/mp3-library");
+ mp3Tracks=d.tracks||[];
+ $("mp3Total").textContent=mp3Tracks.length?
+  `Kho có ${d.count} file · ${(d.total_size/1048576).toFixed(1)} MB / ${d.max_mb} MB`:
+  "Kho đang trống. Tải MP3 vào kho, hoặc tách MP3 từ video là tự có nhạc ở đây.";
+ $("mp3List").innerHTML=mp3Tracks.map(t=>`<div class="file"><div class="filerow">
+  <div class="thumbwrap audio"><span>♪</span>MP3</div>
+  <div class="fileinfo"><b>${esc(t.title)}</b>
+  <small>${[t.duration?fmt(t.duration):"",(t.size/1048576).toFixed(2)+" MB",
+   new Date(t.created_at*1000).toLocaleDateString("vi-VN"),t.source||""].filter(Boolean).join(" · ")}</small></div></div>
+  <audio controls preload="none" src="${esc(t.url)}"></audio>
+  <div class="filebtns"><button onclick="useMusic('${t.id}')">♪ Dùng làm nhạc nền</button>
+  <button type="button" class="delbtn" data-id="${esc(t.id)}" data-name="${esc(t.title)}" onclick="deleteMusicBtn(this)">🗑 Xoá</button></div></div>`).join("");
+ if(selectedMusic&&!mp3Tracks.some(t=>t.id===selectedMusic.id))selectedMusic=null;
+ renderChosenMusic();
+}catch(e){$("mp3Total").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}}
+function renderChosenMusic(){const b=$("chosenMusic");if(!b)return;
+ b.innerHTML=selectedMusic?`<div class="chosenmusic">♪ Nhạc nền đã chọn từ Kho MP3: ${esc(selectedMusic.title)}
+ <button type="button" class="ghost" style="margin-top:8px" onclick="selectedMusic=null;renderChosenMusic()">Bỏ chọn nhạc</button></div>`:""}
+function useMusic(id){const t=mp3Tracks.find(x=>x.id===id);if(!t)return;
+ selectedMusic=t;renderChosenMusic();
+ if(!["merge_videos","mix_audio","export"].includes($("op").value))$("op").value="mix_audio";
+ $("sec-process").scrollIntoView({behavior:"smooth"});
+ toast("Đã chọn nhạc nền: "+t.title)}
+async function deleteMusicBtn(btn){const id=btn.dataset.id,name=btn.dataset.name||"file này";
+ if(!confirm(`Xoá “${name}” khỏi Kho MP3?\nFile sẽ bị xoá hẳn, không khôi phục được.`))return;
+ btn.disabled=true;btn.textContent="Đang xoá…";
+ try{const d=await api("/api/mp3-library/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  if(selectedMusic&&selectedMusic.id===id)selectedMusic=null;
+  loadMp3Library();toast(d.message||"Đã xoá");
+ }catch(e){btn.disabled=false;btn.textContent="🗑 Xoá";alert(e.message)}}
+function suggestMusicSheet(onChoose,onDecline){
+ const wrap=document.createElement("div");wrap.className="sheet";
+ wrap.innerHTML=`<div class="sheetbox"><h3>♪ Ghép nhạc từ Kho MP3 vào video không?</h3>
+ <div class="sub">Chọn một file nhạc để ghép làm nhạc nền (tự lặp/cắt theo độ dài video, chỉnh âm lượng ở mục Xử lý), hoặc không ghép thì video ghép như bình thường.</div>
+ ${mp3Tracks.map(t=>`<div class="file"><div class="filerow">
+   <div class="thumbwrap audio"><span>♪</span>MP3</div>
+   <div class="fileinfo"><b>${esc(t.title)}</b>
+   <small>${[t.duration?fmt(t.duration):"",(t.size/1048576).toFixed(2)+" MB"].filter(Boolean).join(" · ")}</small></div></div>
+   <audio controls preload="none" src="${esc(t.url)}"></audio>
+   <div class="filebtns"><button data-id="${esc(t.id)}" class="pickMusic">Chọn file này</button></div></div>`).join("")}
+ <button type="button" class="ghost" id="noMusicBtn" style="width:100%;min-height:58px;margin-top:8px">Không ghép nhạc</button></div>`;
+ document.body.appendChild(wrap);
+ wrap.querySelectorAll(".pickMusic").forEach(b=>b.onclick=()=>{
+  selectedMusic=mp3Tracks.find(t=>t.id===b.dataset.id)||null;
+  renderChosenMusic();wrap.remove();onChoose()});
+ wrap.querySelector("#noMusicBtn").onclick=()=>{wrap.remove();onDecline()};
+ wrap.onclick=e=>{if(e.target===wrap){wrap.remove();onDecline()}};
+}
 const fmt=s=>{s=Math.round(s||0);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 async function api(u,o){const r=await fetch(u,o);const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
 async function loadHealth(){try{const h=await api("/api/health");
@@ -329,12 +392,21 @@ function params(){const v=id=>$(id).value;const num=id=>v(id)===""?null:parseFlo
  return{start:num("p_start")||0,end:num("p_end"),crossfade:num("p_crossfade"),
  music_volume:num("p_music_volume"),original_volume:num("p_original_volume"),
  speed:num("p_speed"),ratio:v("p_ratio"),kind:v("p_kind"),at:num("p_at"),
- position:v("p_position"),size_percent:num("p_size_percent"),opacity:num("p_opacity"),preset:true}}
-$("runBtn").onclick=async()=>{if(!order.length){alert("Hãy tải file lên trước.");return}
- try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
+ position:v("p_position"),size_percent:num("p_size_percent"),opacity:num("p_opacity"),preset:true,
+ music_id:selectedMusic?selectedMusic.file_id:null}}
+async function submitJob(){try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({type:$("op").value,inputs:order,params:params()})});
   currentJob=j.id;pollJob();
- }catch(e){$("jobBox").innerHTML="<p class='err'>"+e.message+"</p>"}};
+ }catch(e){$("jobBox").innerHTML="<p class='err'>"+e.message+"</p>"}}
+$("runBtn").onclick=async()=>{if(!order.length){alert("Hãy tải file lên trước.");return}
+ const op=$("op").value;
+ const wantSuggest=(op==="merge_videos"||(op==="export"&&$("p_kind").value==="video"))
+  &&!selectedMusic&&mp3Tracks.length;
+ const key=op+"|"+order.join(",");
+ if(wantSuggest&&declinedMergeKey!==key){
+  suggestMusicSheet(()=>submitJob(),()=>{declinedMergeKey=key;submitJob()});
+  return}
+ submitJob()};
 async function pollJob(){clearTimeout(poller);if(!currentJob)return;
  const j=await api("/api/jobs/"+currentJob);
  const st=j.status_label||"Đang xử lý";
@@ -343,9 +415,10 @@ async function pollJob(){clearTimeout(poller);if(!currentJob)return;
   ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelJob()">Hủy tác vụ</button></p>`:`<p>${delJobBtnHtml(j)}</p>`}
   ${j.error?`<p class="err">${j.error}</p>`:""}
   ${j.warning?`<p class="warn">${j.warning}</p>`:""}
+  ${(j.mp3_library_saved||[]).length?`<p class="ok">♪ Đã tự lưu vào Kho MP3: ${j.mp3_library_saved.map(esc).join(", ")}</p>`:""}
   ${(j.outputs||[]).map(o=>outputCard(o)).join("")}`;
  if(["queued","running"].includes(j.status))poller=setTimeout(pollJob,700);
- else loadFiles()}
+ else{loadFiles();loadMp3Library()}}
 async function cancelJob(){await api("/api/jobs/"+currentJob+"/cancel",{method:"POST"});pollJob()}
 function outputCard(o){return `<div class="file"><div class="filerow">${thumbHtml(o,`preview('${o.id}')`)}
  <div class="fileinfo"><b>${dispName(o)}</b>
@@ -426,7 +499,7 @@ async function pollDl(){clearTimeout(dlPoller);if(!dlJob)return;
    <button onclick="handoff('${o.id}','mix_audio')">Thêm nhạc nền</button>
    <button class="ghost" onclick="analyzeHook()">Phân tích nội dung đối thủ bằng AI</button></p>`}`).join("")}`;
  if(["queued","running"].includes(j.status))dlPoller=setTimeout(pollDl,700);
- else loadFiles()}
+ else{loadFiles();loadMp3Library()}}
 async function cancelDl(){await api("/api/jobs/"+dlJob+"/cancel",{method:"POST"});pollDl()}
 function handoff(id,op){if(!order.includes(id))order.push(id);
  $("op").value=op;renderOrder();
@@ -451,5 +524,17 @@ async function convertIphone(id){try{const j=await api("/api/jobs",{method:"POST
  body:JSON.stringify({type:"iphone_convert",inputs:[id],params:{}})});
  currentJob=j.id;$("sec-process").scrollIntoView({behavior:"smooth"});pollJob();
  }catch(e){alert(e.message)}}
-loadHealth();loadFiles();
+$("mp3UploadBtn").onclick=async()=>{const fs=$("mp3Picker").files;
+ if(!fs.length){$("mp3Msg").textContent="Hãy chọn file MP3 trước.";return}
+ const fd=new FormData();for(const f of fs)fd.append("files",f);
+ $("mp3Msg").textContent="Đang tải vào kho…";
+ try{const d=await api("/api/mp3-library/upload",{method:"POST",body:fd});
+  const dup=(d.skipped||[]).filter(s=>!s.error).length;
+  const bad=(d.skipped||[]).filter(s=>s.error);
+  $("mp3Msg").innerHTML=`Đã lưu ${d.saved.length} file vào kho.`+
+   (dup?` ${dup} file đã có trong kho nên không lưu trùng.`:"")+
+   (bad.length?` <span class='err'>${bad.map(s=>esc(s.title)+": "+esc(s.error)).join("; ")}</span>`:"");
+  loadMp3Library();
+ }catch(e){$("mp3Msg").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}};
+loadHealth();loadFiles();loadMp3Library();
 </script></body></html>

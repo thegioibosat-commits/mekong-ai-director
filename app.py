@@ -17,8 +17,11 @@ DATA = Path(os.environ.get("DATA_DIR") or os.environ.get("STUDIO_DATA_DIR")
 UPLOADS, OUTPUTS, TMP = DATA / "uploads", DATA / "outputs", DATA / "tmp"
 THUMBS = DATA / "thumbs"  # ảnh bìa lịch sử, tạo lười khi xem, có cache
 PREVIEWS = DATA / "previews"  # bản xem trước nhẹ cho phát mượt trên 5G
+MP3LIB = DATA / "mp3_library"  # kho trữ MP3: giữ tới khi người dùng tự xoá
+MP3LIB_META = DATA / "mp3_library.json"
+MP3LIB_MAX_MB = int(os.environ.get("STUDIO_MP3_LIBRARY_MAX_MB", "1024"))
 HISTORY_FILE = DATA / "history.json"
-for d in (UPLOADS, OUTPUTS, TMP, THUMBS, PREVIEWS):
+for d in (UPLOADS, OUTPUTS, TMP, THUMBS, PREVIEWS, MP3LIB):
     d.mkdir(parents=True, exist_ok=True)
 
 MAX_UPLOAD = int(os.environ.get("STUDIO_MAX_UPLOAD_MB", "500")) * 1024 * 1024
@@ -263,13 +266,114 @@ def ensure_iphone_outputs(job, outs, prog):
 
 def resolve_input(fid):
     kind, _, name = str(fid).partition("/")
-    base = {"uploads": UPLOADS, "outputs": OUTPUTS}.get(kind)
+    base = {"uploads": UPLOADS, "outputs": OUTPUTS, "mp3_library": MP3LIB}.get(kind)
     if not base:
         raise ValueError(f"File không hợp lệ: {fid}")
     p = (base / Path(name).name).resolve()
     if base.resolve() not in p.parents or not p.exists():
         raise ValueError(f"Không thấy file: {fid}")
     return str(p)
+
+# ---- Kho trữ MP3: lưu bền trong DATA_DIR/mp3_library, metadata JSON ----
+# Không bị dọn theo retention của uploads/outputs; chỉ xoá khi người dùng
+# bấm Xoá. Trần dung lượng riêng để kho không phình vô hạn.
+mp3lib_lock = threading.Lock()
+
+def _sha256_file(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(256 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def _mp3lib_load():
+    items = []
+    if MP3LIB_META.exists():
+        try:
+            items = json.loads(MP3LIB_META.read_text())
+        except Exception:
+            items = []
+    items = [i for i in items if (MP3LIB / Path(str(i.get("name", ""))).name).exists()]
+    known = {i["name"] for i in items}
+    for p in sorted(MP3LIB.iterdir()):
+        if p.is_file() and p.name not in known and p.suffix.lower() == ".mp3":
+            try:
+                info = core.probe(p)
+            except Exception:
+                continue
+            items.append({"id": _sha256_file(p)[:16], "name": p.name,
+                          "title": clean_title(p.name),
+                          "duration": info.get("duration", 0),
+                          "size": p.stat().st_size,
+                          "created_at": p.stat().st_mtime, "source": "Kho MP3"})
+    return items
+
+def _mp3lib_save(items):
+    tmp = MP3LIB_META.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1))
+    tmp.replace(MP3LIB_META)
+
+def mp3lib_public(item):
+    name = Path(str(item["name"])).name
+    return {**item, "name": name, "file_id": f"mp3_library/{name}",
+            "url": f"/media/mp3_library/{quote(name)}",
+            "download_url": f"/media/mp3_library/{quote(name)}?download=1",
+            "is_audio": True}
+
+def mp3lib_list():
+    with mp3lib_lock:
+        items = _mp3lib_load()
+        _mp3lib_save(items)
+    items.sort(key=lambda x: x.get("created_at", 0), reverse=True)
+    return {"tracks": [mp3lib_public(i) for i in items],
+            "count": len(items),
+            "total_size": sum(i.get("size", 0) for i in items),
+            "max_mb": MP3LIB_MAX_MB}
+
+def add_to_mp3_library(src, title="", source="", orig_name=""):
+    """Lưu 1 file MP3 vào kho (sao chép nguyên bản, không nén lại).
+    Trùng nội dung (hash) thì không lưu thêm. Trả (entry, added)."""
+    src = Path(src)
+    info = core.probe(src)
+    if not info.get("has_audio") or info.get("audio_codec") != "mp3":
+        raise ValueError("File không phải MP3 hợp lệ.")
+    digest = _sha256_file(src)
+    with mp3lib_lock:
+        items = _mp3lib_load()
+        for i in items:
+            if i.get("id") == digest[:16]:
+                _mp3lib_save(items)
+                return mp3lib_public(i), False
+        total = sum(i.get("size", 0) for i in items)
+        if MP3LIB_MAX_MB > 0 and total + src.stat().st_size > MP3LIB_MAX_MB * 1024 * 1024:
+            raise ValueError(f"Kho MP3 đã đầy (trần {MP3LIB_MAX_MB} MB). "
+                             "Hãy xoá bớt file trong kho rồi lưu tiếp.")
+        dest_name = f"{digest[:12]}-{safe_name(Path(orig_name).stem if orig_name else src.stem)}.mp3"
+        dest = MP3LIB / dest_name
+        if not dest.exists():
+            shutil.copy2(src, dest)
+        entry = {"id": digest[:16], "name": dest_name,
+                 "title": (title or clean_title(src.name)).strip() or "MP3 chưa có tên",
+                 "duration": info.get("duration", 0),
+                 "size": dest.stat().st_size, "created_at": time.time(),
+                 "source": source or "Kho MP3"}
+        items.append(entry)
+        _mp3lib_save(items)
+        return mp3lib_public(entry), True
+
+def delete_mp3_library(track_id):
+    with mp3lib_lock:
+        items = _mp3lib_load()
+        hit = next((i for i in items if i.get("id") == track_id), None)
+        if not hit:
+            return 404, {"error": "Không thấy file trong Kho MP3."}
+        name = Path(str(hit["name"])).name
+        if name in busy_file_names():
+            return 409, {"error": "File đang được xử lý, hãy hủy tác vụ hoặc chờ xong rồi xoá."}
+        (MP3LIB / name).unlink(missing_ok=True)
+        items = [i for i in items if i.get("id") != track_id]
+        _mp3lib_save(items)
+    return 200, {"ok": True, "message": "Đã xoá khỏi Kho MP3"}
 
 def run_job(job):
     job["status"] = "running"; job["started_at"] = time.time(); save_history()
@@ -332,15 +436,33 @@ def run_job(job):
                                    float(params["end"]) if params.get("end") else None,
                                    prog, cancel, preset=params.get("preset", True))
         elif t == "merge_videos":
-            outs = core.merge_videos(inputs, out(".mp4"),
-                                     float(params.get("crossfade", 0.5)), prog, cancel)
+            if params.get("music_id"):
+                # Ghép video xong trộn nhạc từ Kho MP3 (lặp/cắt theo độ dài
+                # video, âm lượng độc lập), không nén lại hình đã ghép.
+                tmpdir = TMP / job["id"]; tmpdir.mkdir(parents=True, exist_ok=True)
+                merged = str(tmpdir / "merged.mp4")
+                core.merge_videos(inputs, merged,
+                                  float(params.get("crossfade", 0.5)),
+                                  lambda p: prog(int(p * 0.8)), cancel)
+                job["stage"] = "Đang ghép nhạc từ Kho MP3…"; save_history()
+                outs = core.mix_background(
+                    merged, resolve_input(params["music_id"]), out(".mp4"),
+                    float(params.get("music_volume", 0.25)),
+                    float(params.get("original_volume", 1.0)),
+                    lambda p: prog(80 + int(p * 0.2)), cancel, preset=False)
+                job["stage"] = ""
+            else:
+                outs = core.merge_videos(inputs, out(".mp4"),
+                                         float(params.get("crossfade", 0.5)), prog, cancel)
         elif t == "merge_music":
             outs = core.merge_music(inputs, out(".mp3"),
                                     float(params.get("crossfade", 1.0)), prog, cancel)
         elif t == "mix_audio":
-            if len(inputs) < 2:
-                raise ValueError("Cần chọn video trước, nhạc nền sau.")
-            outs = core.mix_background(inputs[0], inputs[1], out(".mp4"),
+            music = resolve_input(params["music_id"]) if params.get("music_id") \
+                else (inputs[1] if len(inputs) > 1 else None)
+            if not inputs or not music:
+                raise ValueError("Cần chọn video trước, nhạc nền sau (hoặc chọn nhạc trong Kho MP3).")
+            outs = core.mix_background(inputs[0], music, out(".mp4"),
                                        float(params.get("music_volume", 0.25)),
                                        float(params.get("original_volume", 1.0)), prog, cancel)
         elif t == "speed":
@@ -360,7 +482,14 @@ def run_job(job):
             outs = core.extract_frame(inputs[0], out(".jpg"),
                                       float(params.get("at", 1.0)), prog, cancel)
         elif t == "export":
-            outs = core.export_separate(inputs[0], OUTPUTS, params.get("kind", "video"), prog, cancel)
+            if params.get("music_id") and params.get("kind", "video") == "video":
+                # Xuất Reels HD kèm nhạc từ Kho MP3
+                outs = core.mix_background(
+                    inputs[0], resolve_input(params["music_id"]), out("-reels.mp4"),
+                    float(params.get("music_volume", 0.25)),
+                    float(params.get("original_volume", 1.0)), prog, cancel)
+            else:
+                outs = core.export_separate(inputs[0], OUTPUTS, params.get("kind", "video"), prog, cancel)
         else:
             raise ValueError(f"Loại tác vụ không hỗ trợ: {t}")
         job["outputs"] = ensure_iphone_outputs(job, outs, prog)
@@ -374,6 +503,24 @@ def run_job(job):
         traceback.print_exc()
     finally:
         job["finished_at"] = time.time()
+        if job.get("status") == "done":
+            # Tự lưu MP3 kết quả (tách MP3, giọng/nhạc Demucs, tải MP3,
+            # ghép nhạc…) vào Kho MP3 để lần sau ghép video chọn lại.
+            saved = []
+            for o in job.get("outputs") or []:
+                name = Path(str(o.get("name", ""))).name
+                if name.lower().endswith(".mp3") and o.get("variant") != "original" \
+                        and (OUTPUTS / name).exists():
+                    try:
+                        entry, added = add_to_mp3_library(
+                            OUTPUTS / name, title=o.get("display_name") or clean_title(name),
+                            source=JOB_LABELS.get(job.get("type"), "Tác vụ xử lý"))
+                        if added:
+                            saved.append(entry["title"])
+                    except Exception:
+                        pass  # kho đầy/file lạ: không làm hỏng tác vụ chính
+            if saved:
+                job["mp3_library_saved"] = saved
         for o in job.get("outputs") or []:
             if o.get("variant") != "original" and o.get("probe", {}).get("has_video"):
                 try: ensure_preview("outputs", OUTPUTS / o["name"])
@@ -724,6 +871,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers(); self.wfile.write(body)
+            elif path == "/api/mp3-library":
+                self.send_json(mp3lib_list())
             elif path == "/api/files":
                 files = [file_info(p, "uploads") for p in sorted(UPLOADS.iterdir()) if p.is_file()]
                 outs = [file_info(p, "outputs") for p in sorted(OUTPUTS.iterdir()) if p.is_file()]
@@ -769,9 +918,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def serve_media(self, path, query):
         parts = path.strip("/").split("/", 2)  # media/<kind>/<name>
-        if len(parts) < 3 or parts[1] not in ("uploads", "outputs"):
+        if len(parts) < 3 or parts[1] not in ("uploads", "outputs", "mp3_library"):
             return self.send_json({"error": "File không hợp lệ."}, 404)
-        base = UPLOADS if parts[1] == "uploads" else OUTPUTS
+        base = {"uploads": UPLOADS, "outputs": OUTPUTS,
+                "mp3_library": MP3LIB}[parts[1]]
         p = (base / Path(parts[2]).name).resolve()
         if base.resolve() not in p.parents or not p.exists():
             return self.send_json({"error": "Không thấy file."}, 404)
@@ -961,6 +1111,61 @@ class Handler(BaseHTTPRequestHandler):
                     j["status"] = "cancelled"
                 save_history()
                 self.send_json(public_job(j))
+            elif path == "/api/mp3-library/upload":
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > MAX_UPLOAD:
+                    return self.send_json(
+                        {"error": f"File vượt giới hạn {MAX_UPLOAD // 1024 // 1024} MB."}, 413)
+                tmp = TMP / f"mp3lib-{uuid.uuid4().hex}.bin"
+                remain = n
+                with open(tmp, "wb") as f:
+                    while remain > 0:
+                        chunk = self.rfile.read(min(256 * 1024, remain))
+                        if not chunk:
+                            break
+                        f.write(chunk); remain -= len(chunk)
+                try:
+                    files = parse_multipart_file(tmp, self.headers.get("Content-Type", ""))
+                    if not files:
+                        return self.send_json({"error": "Chưa chọn file MP3 nào."}, 400)
+                    saved, skipped = [], []
+                    with open(tmp, "rb") as src:
+                        for name, off, length in files:
+                            part = TMP / f"mp3lib-part-{uuid.uuid4().hex}.mp3"
+                            src.seek(off); left = length
+                            with open(part, "wb") as out:
+                                while left > 0:
+                                    chunk = src.read(min(256 * 1024, left))
+                                    if not chunk:
+                                        break
+                                    out.write(chunk); left -= len(chunk)
+                            try:
+                                if Path(name).suffix.lower() != ".mp3":
+                                    raise ValueError("Chỉ lưu file .mp3 vào Kho MP3.")
+                                entry, added = add_to_mp3_library(
+                                    part, title=clean_title(name), source="Tải lên Kho MP3", orig_name=name)
+                                # Tên hiển thị theo tên file gốc người dùng đặt
+                                entry["title"] = Path(name).stem
+                                with mp3lib_lock:
+                                    items = _mp3lib_load()
+                                    for i in items:
+                                        if i.get("id") == entry["id"]:
+                                            i["title"] = entry["title"]
+                                    _mp3lib_save(items)
+                                (saved if added else skipped).append(entry)
+                            except Exception as e:
+                                skipped.append({"title": Path(name).stem,
+                                                "error": str(e)})
+                            finally:
+                                part.unlink(missing_ok=True)
+                    self.send_json({"saved": saved, "skipped": skipped,
+                                    **mp3lib_list()})
+                finally:
+                    tmp.unlink(missing_ok=True)
+            elif path == "/api/mp3-library/delete":
+                req = json.loads(self.read_body() or b"{}")
+                code, obj = delete_mp3_library(str(req.get("id") or ""))
+                self.send_json(obj, code)
             elif path == "/api/delete/file":
                 req = json.loads(self.read_body() or b"{}")
                 fid = str(req.get("id") or "")
