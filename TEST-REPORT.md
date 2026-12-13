@@ -277,3 +277,22 @@ Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chí
 - Máy chủ: HTTP/1.1 keep-alive, TCP_NODELAY, Range 206 chuẩn (đầu/giữa/cuối/suffix), sendfile, ETag/cache riêng tư, cache ffprobe, ảnh bìa tối đa 2/lúc khóa theo từng file.
 - Đo thật: proxy mẫu 26s = 720x1280, 1,5 Mbps, 4,65 MB, moov trước mdat; Range 4/4 đúng byte trên cùng kết nối; 64 yêu cầu đồng thời (stream+lịch sử+ảnh bìa+danh sách) đều 200/206; MP3 321 kbps; probe MP4 trực tiếp ok; giao diện sáng + ảnh bìa giữ nguyên.
 - Lưu thẳng vào Ảnh: nút chính "Lưu vào Ảnh" dùng Web Share API (fetch theo đoạn hiện %, hủy được, canShare/share file H.264 để iOS hiện "Lưu Video"); iOS hết hạn cử chỉ chạm thì nút đổi "Bấm để lưu vào Ảnh" bấm lại lưu ngay; trình duyệt không hỗ trợ thì fallback Tải file + hướng dẫn. Áp dụng kết quả xử lý/tải link/lịch sử/xem trước. Kiểm thử mock canShare/share + fallback đạt, JS syntax đạt.
+
+## Nút Xoá mọi ô video/âm thanh (2026-12-13 19:04 +07)
+
+- Nút đỏ "🗑 Xoá" (≥44px) trên: file tải lên, kết quả, danh sách thứ tự,
+  dòng thời gian, dải đầu vào Xử lý, xem trước, kết quả xử lý/tải link,
+  từng file trong lịch sử + "Xoá cả mục này", xoá link đã kiểm tra.
+- Hỏi xác nhận tiếng Việt nêu tên file/mục trước khi xoá; xoá xong hiện
+  thông báo "Đã xoá", giao diện cập nhật không cần tải lại; file đang xem
+  bị xoá thì dừng và xoá trình phát.
+- Backend `POST /api/delete/file`, `POST /api/delete/job`: cần đăng nhập,
+  chống đường dẫn lạ, chỉ xoá trong uploads/outputs, xoá kèm ảnh bìa +
+  bản xem trước + cặp bản gốc/bản iPhone, gỡ khỏi lịch sử (mục trống gỡ
+  luôn), file/tác vụ đang chạy bị chặn 409 với lỗi tiếng Việt rõ ràng.
+- Kiểm thử local thật: upload video+MP3+ảnh, xoá từng file 200 (file +
+  ảnh bìa biến mất, danh sách cập nhật), chưa đăng nhập 401, 4 kiểu
+  traversal đều 400, xoá output lẻ gỡ mục lịch sử trống, xoá bản iPhone
+  xoá cả cặp gốc, xoá cả mục lịch sử xoá file kết quả, bảo vệ tác vụ
+  đang chạy 409, health/MP3/probe MP4 trực tiếp/giao diện sáng/ảnh bìa/
+  Lưu vào Ảnh đều đạt.

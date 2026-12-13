@@ -22,6 +22,10 @@ a.dl.secondary{background:var(--blue);color:#fff!important}
 a.dl{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:12px 18px;background:linear-gradient(180deg,var(--acc2),var(--acc));color:#241505!important;border-radius:14px;text-decoration:none;font-size:16px;font-weight:800}
 button.ghost{background:var(--blue);color:#fff;border:0}
 button.danger{background:var(--bad);color:#fff}
+button.delbtn{background:var(--bad);color:#fff;min-height:48px;font-size:16px}
+button.delbtn.small{min-height:44px;padding:8px 10px;font-size:14px;width:100%}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;background:#177245;color:#fff;font-weight:800;font-size:16px;padding:12px 22px;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s;max-width:92vw;text-align:center}
+.toast.show{opacity:1}
 .row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:150px;max-width:100%}
 .file{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:#fffdf7;max-width:100%}
 .file small{color:var(--mut)}
@@ -150,6 +154,26 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const dispName=f=>esc(f?.display_name||f?.name||"Video");
+function toast(msg){let t=$("toast");if(!t){t=document.createElement("div");t.id="toast";t.className="toast";document.body.appendChild(t)}
+ t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
+function delBtnHtml(f,small){return `<button type="button" class="delbtn${small?" small":""}" data-id="${esc(f.id)}" data-name="${dispName(f)}" onclick="deleteFileBtn(this)">🗑 Xoá</button>`}
+function delJobBtnHtml(j){return `<button type="button" class="delbtn" data-id="${esc(j.id)}" data-name="${esc(j.title||"mục này")}" onclick="deleteJobBtn(this)">🗑 Xoá cả mục này</button>`}
+async function deleteFileBtn(btn){const id=btn.dataset.id,name=btn.dataset.name||"file này";
+ if(!confirm(`Xoá “${name}”?\nFile, ảnh bìa và bản xem trước sẽ bị xoá hẳn, không khôi phục được.`))return;
+ btn.disabled=true;btn.textContent="Đang xoá…";
+ try{const d=await api("/api/delete/file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  uploads=uploads.filter(f=>f.id!==id);outputs=outputs.filter(f=>f.id!==id);
+  order=order.filter(x=>x!==id);
+  if(window._previewId===id){window._previewId=null;$("preview").innerHTML="<span class='sub'>Đã xoá file đang xem. Chọn “Xem / Nghe” ở một file khác.</span>"}
+  renderFiles();renderOrder();loadHistory();toast(d.message||"Đã xoá");
+ }catch(e){btn.disabled=false;btn.textContent="🗑 Xoá";alert(e.message)}}
+async function deleteJobBtn(btn){const id=btn.dataset.id,name=btn.dataset.name||"mục này";
+ if(!confirm(`Xoá cả mục “${name}”?\nToàn bộ file kết quả của mục này sẽ bị xoá hẳn, không khôi phục được.`))return;
+ btn.disabled=true;btn.textContent="Đang xoá…";
+ try{const d=await api("/api/delete/job",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  if(currentJob===id)currentJob=null;if(dlJob===id)dlJob=null;
+  loadFiles();toast(d.message||"Đã xoá");
+ }catch(e){btn.disabled=false;btn.textContent="🗑 Xoá cả mục này";alert(e.message)}}
 function thumbHtml(f,onclick,small){const cls="thumbwrap"+(small?" small":"");
  if(f?.thumb_url)return `<button type="button" class="${cls}" ${onclick?`onclick="${onclick}"`:""} aria-label="Xem ${dispName(f)}"><img loading="lazy" src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}" onerror="this.parentElement.classList.add('audio');this.outerHTML='<span>▶</span>Video'"><span class="play">▶</span></button>`;
  if(f?.is_audio)return `<button type="button" class="${cls} audio" ${onclick?`onclick="${onclick}"`:""} aria-label="Nghe ${dispName(f)}"><span>♪</span>Âm thanh</button>`;
@@ -173,7 +197,7 @@ function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.heigh
  const note=f.needs_iphone?`<br><small class="warn">Bản này iPhone có thể không phát/lưu — bấm Chuyển bản iPhone.</small>`:"";
  return `<div class="file"><div class="filerow">${thumbHtml(f,`preview('${f.id}')`)}
   <div class="fileinfo"><b>${dispName(f)}</b><small>${meta}</small>${note}</div></div>
-  <div class="filebtns"><button class="ghost" onclick="preview('${f.id}')">${f.is_audio?"♪ Nghe thử":"▶ Xem video"}</button>${conv}${dlBtn}</div></div>`}
+  <div class="filebtns"><button class="ghost" onclick="preview('${f.id}')">${f.is_audio?"♪ Nghe thử":"▶ Xem video"}</button>${conv}${dlBtn}${delBtnHtml(f)}</div></div>`}
 function renderFiles(){$("files").innerHTML=
  (uploads.length?"<h4>File đã tải lên</h4>"+uploads.map(fileRow).join(""):"<p class='sub'>Chưa có file nào.</p>")+
  (outputs.length?"<h4>Kết quả</h4>"+outputs.map(fileRow).join(""):"")}
@@ -184,17 +208,18 @@ function renderOrder(){const byId=Object.fromEntries([...uploads,...outputs].map
   const bg=f.thumb_url?`background-image:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('${f.thumb_url}')`:"";
   return `<div class="clip" draggable="true" data-i="${i}" style="flex:0 0 ${w}%;${bg}"
    ondragstart="dragStart(event,${i})" ondragover="event.preventDefault()" ondrop="dropClip(event,${i})"
-   onclick="preview('${f.id}')">${f.is_audio?"♪":"▶"} ${i+1}<br>${fmt(f.probe?.duration)}</div>`}).join("")||"<span class='sub'>Chưa có đoạn nào.</span>";
+   onclick="preview('${f.id}')">${f.is_audio?"♪":"▶"} ${i+1}<br>${fmt(f.probe?.duration)}<br><button type="button" class="delbtn small" style="min-height:44px;margin-top:4px" data-id="${esc(f.id)}" data-name="${dispName(f)}" onclick="event.stopPropagation();deleteFileBtn(this)">🗑 Xoá</button></div>`}).join("")||"<span class='sub'>Chưa có đoạn nào.</span>";
  $("order").innerHTML=order.map((id,i)=>{const f=byId[id];return f?`<div class="file"><div class="filerow">
   ${thumbHtml(f,`preview('${f.id}')`,true)}
   <div class="fileinfo"><b>${i+1}. ${dispName(f)}</b><small>${f.probe?.duration?fmt(f.probe.duration):""}</small></div></div>
   <div class="filebtns"><button class="ghost" onclick="move(${i},-1)">↑ Đưa lên</button>
   <button class="ghost" onclick="move(${i},1)">↓ Đưa xuống</button>
-  <button class="ghost" onclick="order.splice(${i},1);renderOrder()">Bỏ chọn</button></div></div>`:""}).join("");
+  <button class="ghost" onclick="order.splice(${i},1);renderOrder()">Bỏ chọn</button>
+  ${delBtnHtml(f)}</div></div>`:""}).join("");
  const strip=$("processInputs");if(strip)strip.innerHTML=order.map((id,i)=>{const f=byId[id];if(!f)return"";
   const inner=f.thumb_url?`<img loading="lazy" src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}">`
    :`<span class="audiobox">${f.is_audio?"♪":"▣"}</span>`;
-  return `<figure onclick="preview('${f.id}')">${inner}<figcaption>${i+1}. ${dispName(f)}</figcaption></figure>`}).join("")
+  return `<figure>${inner}<figcaption>${i+1}. ${dispName(f)}</figcaption>${delBtnHtml(f,true)}</figure>`}).join("")
   ||"<span class='sub'>Chưa chọn file nào.</span>"}
 let dragI=null;function dragStart(e,i){dragI=i}
 function dropClip(e,i){e.preventDefault();const[m]=order.splice(dragI,1);order.splice(i,0,m);renderOrder()}
@@ -276,7 +301,8 @@ async function playPreview(box,f,autoplay){
   box.innerHTML=poster+`<p class="warn">Bản xem trước tải hơi lâu, bấm Xem video lại giúp em.</p>`;
  }catch(e){box.innerHTML=poster+`<p class="err">${esc(e.message)}</p>`}
 }
-function preview(id){const f=[...uploads,...outputs].find(x=>x.id===id);if(!f)return;
+function preview(id){const f=[...uploads,...outputs].find(x=>x.id===id)||(window._histOutputs||{})[id];if(!f)return;
+ window._previewId=id;
  const ext=f.name.split(".").pop().toLowerCase();
  if(["mp4","mov","webm","m4v","mkv"].includes(ext)){
    $("preview").innerHTML=`<div id="previewPlayer"></div>
@@ -284,13 +310,14 @@ function preview(id){const f=[...uploads,...outputs].find(x=>x.id===id);if(!f)re
    ${f.needs_iphone?`<p class="warn">Bản gốc iPhone không lưu trực tiếp được, xem trước bằng bản nhẹ; bấm Chuyển bản iPhone để lưu vào Ảnh.</p>
    <p><button onclick="convertIphone('${f.id}')">Chuyển bản iPhone (H.264)</button>
    <a class="dl secondary" href="${f.download_url}" download>Bản gốc</a></p>`
-   :`<p>${saveBtnHtml(f.download_url,f.name,"Lưu vào Ảnh")}</p>`}`;
+   :`<p>${saveBtnHtml(f.download_url,f.name,"Lưu vào Ảnh")}</p>`}
+   <p>${delBtnHtml(f)}</p>`;
    playPreview($("previewPlayer"),f,true);}
  else if(["mp3","wav","m4a","aac","ogg"].includes(ext))
   $("preview").innerHTML=`<div class="filerow">${thumbHtml(f,"")}<div class="fileinfo"><b>${dispName(f)}</b><small>Âm thanh</small></div></div><audio controls src="${f.url}"></audio>
-   <p><a class="dl" href="${f.download_url}" download>Tải âm thanh</a></p>`;
+   <p><a class="dl" href="${f.download_url}" download>Tải âm thanh</a></p><p>${delBtnHtml(f)}</p>`;
  else $("preview").innerHTML=`<img src="${f.url}" alt="${dispName(f)}" style="width:100%;border-radius:14px"><p><b>${dispName(f)}</b></p>
-   <p><a class="dl" href="${f.download_url}" download>Tải ảnh</a></p>`;
+   <p><a class="dl" href="${f.download_url}" download>Tải ảnh</a></p><p>${delBtnHtml(f)}</p>`;
  $("preview").scrollIntoView({behavior:"smooth"})}
 $("uploadBtn").onclick=async()=>{const fs=$("picker").files;if(!fs.length){$("upMsg").textContent="Hãy chọn file trước.";return}
  const fd=new FormData();for(const f of fs)fd.append("files",f);
@@ -313,7 +340,7 @@ async function pollJob(){clearTimeout(poller);if(!currentJob)return;
  const st=j.status_label||"Đang xử lý";
  $("jobBox").innerHTML=`<p><b>${esc(j.type_label||"Xử lý")}</b> · ${esc(j.stage||st)} · ${j.progress||0}%</p>
   <div class="bar"><i style="width:${j.progress||0}%"></i></div>
-  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelJob()">Hủy tác vụ</button></p>`:""}
+  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelJob()">Hủy tác vụ</button></p>`:`<p>${delJobBtnHtml(j)}</p>`}
   ${j.error?`<p class="err">${j.error}</p>`:""}
   ${j.warning?`<p class="warn">${j.warning}</p>`:""}
   ${(j.outputs||[]).map(o=>outputCard(o)).join("")}`;
@@ -325,7 +352,7 @@ function outputCard(o){return `<div class="file"><div class="filerow">${thumbHtm
  <small>${[o.probe?.duration?fmt(o.probe.duration):"",o.size?(o.size/1048576).toFixed(2)+" MB":"",o.variant==="original"?"Bản gốc":o.variant==="iphone"?"Bản iPhone":""].filter(Boolean).join(" · ")}</small></div></div>
  <div class="filebtns"><button class="ghost" onclick="preview('${o.id}')">${o.is_audio?"♪ Nghe thử":"▶ Xem video"}</button>
  ${o.needs_iphone&&o.variant!=="iphone"?`<button onclick="convertIphone('${o.id}')">Chuyển bản iPhone (H.264)</button>`:""}
- ${outButtons(o)}</div></div>`}
+ ${outButtons(o)}${delBtnHtml(o)}</div></div>`}
 function histCard(j){const outs=j.outputs||[];
  const main=outs.find(o=>o.variant!=="original")||outs[0];
  const meta=[j.type_label||"Tác vụ",new Date(j.created_at*1000).toLocaleString("vi-VN"),
@@ -335,7 +362,7 @@ function histCard(j){const outs=j.outputs||[];
  const playerId="hp-"+j.id;
  const thumb=main?thumbHtml(main,`toggleHistPlayer('${playerId}','${main.id}')`)
   :`<div class="thumbwrap audio"><span>${j.status==="failed"?"!":"…"}</span>${esc(j.status_label||"")}</div>`;
- const btns=outs.map(o=>`${o.needs_iphone&&o.variant!=="iphone"?`<button onclick="convertIphone('${o.id}')">Chuyển bản iPhone (H.264)</button>`:""}${outButtons(o)}`).join("");
+ const btns=outs.map(o=>`${o.needs_iphone&&o.variant!=="iphone"?`<button onclick="convertIphone('${o.id}')">Chuyển bản iPhone (H.264)</button>`:""}${outButtons(o)}${delBtnHtml(o)}`).join("");
  return `<div class="file"><div class="filerow">${thumb}
   <div class="fileinfo"><b>${esc(j.title||"Video")}</b>
   <small>${esc(meta)}</small><br>
@@ -346,6 +373,7 @@ function histCard(j){const outs=j.outputs||[];
   ${j.error?`<div class="err">${esc(j.error.slice(0,300))}</div>`:""}
   ${j.warning?`<div class="warn">${esc(j.warning)}</div>`:""}
   ${main?`<div class="filebtns"><button class="ghost" onclick="toggleHistPlayer('${playerId}','${main.id}')">${main.is_audio?"♪ Nghe thử":"▶ Xem video"}</button>${btns}</div>`:""}
+  <div class="filebtns" style="margin-top:8px">${delJobBtnHtml(j)}</div>
  </div>`}
 function toggleHistPlayer(pid,fileId){const box=$(pid);if(!box)return;
  if(box.innerHTML){box.innerHTML="";return}
@@ -374,7 +402,8 @@ $("dlProbeBtn").onclick=async()=>{const url=$("dl_url").value.trim();
   const size=m.filesize_approx?" · khoảng "+(m.filesize_approx/1048576).toFixed(1)+" MB":"";
   const res=m.width?" · "+m.width+"×"+m.height:"";
   $("dlMeta").innerHTML=`${m.thumbnail?`<img src="${esc(m.thumbnail)}" style="width:100%;border-radius:10px;margin-top:10px">`:""}
-   <p><b>${esc(m.title)}</b><br><small>${esc(m.platform)} · ${m.duration?fmt(m.duration):"?"}${res}${size}${m.uploader?" · "+esc(m.uploader):""}</small></p>`;
+   <p><b>${esc(m.title)}</b><br><small>${esc(m.platform)} · ${m.duration?fmt(m.duration):"?"}${res}${size}${m.uploader?" · "+esc(m.uploader):""}</small></p>
+   <p><button type="button" class="delbtn" onclick="dlMeta=null;$('dlMeta').innerHTML='';$('dl_url').value=''">🗑 Xoá link này</button></p>`;
  }catch(e){$("dlMeta").innerHTML="<p class='err'>"+esc(e.message)+"</p>"}};
 $("dlBtn").onclick=async()=>{const url=$("dl_url").value.trim();
  if(!url){$("dlBox").innerHTML="<p class='err'>Hãy dán link video trước.</p>";return}
@@ -387,7 +416,7 @@ async function pollDl(){clearTimeout(dlPoller);if(!dlJob)return;
  const st=j.status_label||"Đang tải";
  $("dlBox").innerHTML=`<p><b>${j.stage||st}</b> · ${j.progress||0}%</p>
   <div class="bar"><i style="width:${j.progress||0}%"></i></div>
-  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelDl()">Hủy tải</button></p>`:""}
+  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelDl()">Hủy tải</button></p>`:`<p>${delJobBtnHtml(j)}</p>`}
   ${j.error?`<p class="err">${esc(j.error)}</p>`:""}
   ${j.warning?`<p class="warn">${esc(j.warning)}</p>`:""}
   ${(j.outputs||[]).map(o=>outputCard(o)+`

@@ -541,6 +541,127 @@ def ensure_preview(kind, p):
     threading.Thread(target=build, daemon=True).start()
     return "building", url
 
+
+# ---- Xoá file / mục lịch sử: chỉ trong uploads|outputs, có bảo vệ tác vụ chạy ----
+def busy_file_names():
+    busy=set()
+    for j in list(jobs.values()):
+        if j.get("status") in ("queued","running"):
+            for fid in j.get("inputs") or []:
+                busy.add(Path(str(fid)).name)
+            for o in j.get("outputs") or []:
+                busy.add(Path(str(o.get("name",""))).name)
+    return busy
+
+def _cache_keys(kind, p):
+    """Khóa ảnh bìa + bản xem trước của file (tính trước khi xoá)."""
+    try:
+        st=p.stat()
+    except Exception:
+        return []
+    base=f"{kind}/{p.name}:{st.st_size}:{int(st.st_mtime)}"
+    return [hashlib.sha1(base.encode()).hexdigest()[:20]]
+
+def _delete_file_and_caches(kind, p):
+    keys=_cache_keys(kind,p)
+    p.unlink(missing_ok=True)
+    for k in keys:
+        (THUMBS/f"{k}.jpg").unlink(missing_ok=True)
+        (PREVIEWS/f"{k}.mp4").unlink(missing_ok=True)
+        with _preview_lock:
+            _preview_state.pop(k,None)
+    with _probe_lock:
+        for k in [k for k in _probe_cache if k[0]==str(p)]:
+            _probe_cache.pop(k,None)
+
+def _output_refcount(name, exclude_job=None):
+    n=0
+    for j in jobs.values():
+        if exclude_job is not None and j.get("id")==exclude_job:
+            continue
+        for o in j.get("outputs") or []:
+            if Path(str(o.get("name",""))).name==name:
+                n+=1
+    return n
+
+def delete_file(kind, name):
+    """Xoá 1 file + ảnh bìa + bản xem trước + cặp bản gốc/bản iPhone trong
+    cùng tác vụ; gỡ khỏi lịch sử, mục trống thì gỡ luôn. Trả (code, obj)."""
+    if kind not in ("uploads","outputs") or not name or name!=Path(name).name \
+            or name in (".","..") or "%" in name or "\\" in name:
+        return 400, {"error":"File không hợp lệ."}
+    base=UPLOADS if kind=="uploads" else OUTPUTS
+    p=(base/name).resolve()
+    if base.resolve() not in p.parents:
+        return 400, {"error":"File không hợp lệ."}
+    if name in busy_file_names():
+        return 409, {"error":"File đang được xử lý, hãy hủy tác vụ hoặc chờ xong rồi xoá."}
+    # Cặp bản gốc <-> bản iPhone trong cùng một tác vụ kết quả
+    pair_names={name}
+    if kind=="outputs":
+        for j in jobs.values():
+            outs=j.get("outputs") or []
+            hit=[o for o in outs if Path(str(o.get("name",""))).name==name]
+            if not hit:
+                continue
+            if hit[0].get("variant") in ("iphone","original"):
+                stem=Path(name).stem
+                bases={stem, stem.removesuffix("-iphone"),
+                       stem.removesuffix("-iphone-h264")}
+                for o in outs:
+                    on=Path(str(o.get("name",""))).name
+                    if o.get("variant") in ("iphone","original") and \
+                            Path(on).stem.removesuffix("-iphone")\
+                            .removesuffix("-iphone-h264") in bases:
+                        pair_names.add(on)
+    referenced=any(Path(str(o.get("name",""))).name in pair_names
+                   for j in jobs.values() for o in j.get("outputs") or [])
+    if not p.exists() and not referenced:
+        return 404, {"error":"Không thấy file."}
+    deleted=[]
+    for n in sorted(pair_names):
+        fp=(base/n).resolve()
+        if base.resolve() in fp.parents and fp.exists():
+            _delete_file_and_caches(kind, fp)
+            deleted.append(n)
+    # Gỡ khỏi lịch sử: outputs trùng tên; inputs chỉ gỡ khi xoá file tải lên
+    for jid in list(jobs.keys()):
+        j=jobs[jid]
+        if kind=="outputs" and j.get("outputs"):
+            j["outputs"]=[o for o in j["outputs"]
+                          if Path(str(o.get("name",""))).name not in pair_names]
+            if not j["outputs"] and j.get("status") not in ("queued","running"):
+                del jobs[jid]
+                continue
+        if kind=="uploads" and j.get("inputs"):
+            j["inputs"]=[i for i in j["inputs"] if Path(str(i)).name!=name]
+    save_history()
+    return 200, {"ok":True,"deleted":deleted,"message":"Đã xoá"}
+
+def delete_job(jid):
+    """Xoá cả mục lịch sử + mọi file kết quả của mục (trừ file dùng chung)."""
+    j=jobs.get(jid)
+    if not j:
+        return 404, {"error":"Không thấy mục lịch sử."}
+    if j.get("status") in ("queued","running"):
+        return 409, {"error":"Tác vụ đang chạy, hãy hủy tác vụ trước rồi xoá."}
+    deleted=[]
+    for o in j.get("outputs") or []:
+        name=Path(str(o.get("name",""))).name
+        kind=o.get("kind") or "outputs"
+        if kind not in ("uploads","outputs") or not name:
+            continue
+        if _output_refcount(name, exclude_job=jid)>0:
+            continue
+        base=UPLOADS if kind=="uploads" else OUTPUTS
+        fp=(base/name).resolve()
+        if base.resolve() in fp.parents and fp.exists():
+            _delete_file_and_caches(kind, fp)
+            deleted.append(name)
+    del jobs[jid]
+    save_history()
+    return 200, {"ok":True,"deleted":deleted,"message":"Đã xoá"}
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "DuyNguyenStudio/1.1"
     # HTTP/1.1 keep-alive: Safari gửi nhiều Range liên tiếp trên cùng kết
@@ -840,6 +961,16 @@ class Handler(BaseHTTPRequestHandler):
                     j["status"] = "cancelled"
                 save_history()
                 self.send_json(public_job(j))
+            elif path == "/api/delete/file":
+                req = json.loads(self.read_body() or b"{}")
+                fid = str(req.get("id") or "")
+                kind, _, name = fid.partition("/")
+                code, obj = delete_file(kind, name)
+                self.send_json(obj, code)
+            elif path == "/api/delete/job":
+                req = json.loads(self.read_body() or b"{}")
+                code, obj = delete_job(str(req.get("id") or ""))
+                self.send_json(obj, code)
             elif path == "/api/cleanup":
                 # Dọn file tạm + file quá retention/vượt trần dung lượng (cũ nhất trước)
                 result = cleanup_data()
