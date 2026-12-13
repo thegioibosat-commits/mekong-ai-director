@@ -312,3 +312,7 @@ Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chí
   phát MP3 200 audio/mpeg, chưa đăng nhập 401, tách MP3 tự vào kho (1→2 file),
   ghép 2 video + nhạc kho: 5,54s AAC, năng lượng 220 Hz −42,2 dB so với
   −61,0 dB khi không ghép; xoá khỏi kho xong phát lại 404; SSRF probe bị chặn.
+
+## Nút thao tác gọn (2026-12-13)
+- Thẻ lịch sử/kết quả/tải lên/Kho MP3: nút chính (Lưu vào Ảnh / Dùng làm nhạc nền) full-width 52px; nút phụ lưới 2 cột 48px (▶ Xem · Tải file · Bản gốc · Chuyển iPhone); Xoá viền đỏ nhỏ trong lưới; Xoá cả mục này là nút chữ ở đáy thẻ; bỏ nút Xoá trùng trong cùng thẻ lịch sử.
+- Kiểm thử local: health ok, trang chủ có lưới 2 cột, probe link nội bộ bị chặn, tách MP3 từ Reel iPhone hoàn thành và tự lưu Kho MP3, JS node --check đạt.
