@@ -2,7 +2,7 @@
 """DUY NGUYỄN – VIDEO & AUDIO STUDIO (local, không đăng nhập, không API trả phí).
 Chạy: python3 app.py  →  http://127.0.0.1:8765
 Chỉ dùng thư viện chuẩn Python + ffmpeg/ffprobe."""
-import hashlib, hmac, json, mimetypes, mmap, os, re, secrets, shutil
+import hashlib, hmac, json, mimetypes, mmap, os, re, secrets, shutil, socket
 import threading, time, traceback, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,8 +16,9 @@ DATA = Path(os.environ.get("DATA_DIR") or os.environ.get("STUDIO_DATA_DIR")
             or (ROOT / "data"))
 UPLOADS, OUTPUTS, TMP = DATA / "uploads", DATA / "outputs", DATA / "tmp"
 THUMBS = DATA / "thumbs"  # ảnh bìa lịch sử, tạo lười khi xem, có cache
+PREVIEWS = DATA / "previews"  # bản xem trước nhẹ cho phát mượt trên 5G
 HISTORY_FILE = DATA / "history.json"
-for d in (UPLOADS, OUTPUTS, TMP, THUMBS):
+for d in (UPLOADS, OUTPUTS, TMP, THUMBS, PREVIEWS):
     d.mkdir(parents=True, exist_ok=True)
 
 MAX_UPLOAD = int(os.environ.get("STUDIO_MAX_UPLOAD_MB", "500")) * 1024 * 1024
@@ -87,6 +88,14 @@ def cleanup_data(force=False):
                 p.unlink(missing_ok=True); removed += 1
         thumbs = [p for p in thumbs if p.exists()]
         for p in thumbs[:-600] if len(thumbs) > 600 else []:
+            p.unlink(missing_ok=True); removed += 1
+        prevs = sorted((p for p in PREVIEWS.iterdir() if p.is_file()),
+                       key=lambda x: x.stat().st_mtime)
+        for p in prevs:
+            if RETENTION_DAYS > 0 and now - p.stat().st_mtime > RETENTION_DAYS * 86400:
+                p.unlink(missing_ok=True); removed += 1
+        prevs = [p for p in prevs if p.exists()]
+        for p in prevs[:-300] if len(prevs) > 300 else []:
             p.unlink(missing_ok=True); removed += 1
     except Exception:
         pass
@@ -184,13 +193,31 @@ def thumb_url_for(kind, name, probe=None):
         return f"/thumb/{kind}/{quote(Path(str(name)).name)}"
     return None
 
+_probe_cache = {}
+_probe_lock = threading.Lock()
+def cached_probe(p):
+    """Cache ffprobe theo file+size+mtime: /api/files không spawn hàng loạt
+    ffprobe mỗi lần tải trang, tránh tranh CPU với luồng phát video."""
+    st = p.stat()
+    key = (str(p), st.st_size, int(st.st_mtime))
+    with _probe_lock:
+        hit = _probe_cache.get(key)
+    if hit is not None:
+        return dict(hit)
+    info = core.probe(p)
+    with _probe_lock:
+        if len(_probe_cache) > 500:
+            _probe_cache.clear()
+        _probe_cache[key] = dict(info)
+    return info
+
 def file_info(path, kind):
     p = Path(path)
     info = {"id": f"{kind}/{p.name}", "name": p.name, "kind": kind,
             "size": p.stat().st_size, "url": f"/media/{kind}/{quote(p.name)}",
             "download_url": f"/media/{kind}/{quote(p.name)}?download=1"}
     try:
-        info["probe"] = core.probe(p)
+        info["probe"] = cached_probe(p)
     except Exception as e:
         info["probe"] = {"error": str(e)[:200]}
     pr = info["probe"]
@@ -347,6 +374,10 @@ def run_job(job):
         traceback.print_exc()
     finally:
         job["finished_at"] = time.time()
+        for o in job.get("outputs") or []:
+            if o.get("variant") != "original" and o.get("probe", {}).get("has_video"):
+                try: ensure_preview("outputs", OUTPUTS / o["name"])
+                except Exception: pass
         # Dọn file tạm của tác vụ, không để dung lượng tăng vô hạn
         shutil.rmtree(TMP / job["id"], ignore_errors=True)
         save_history()
@@ -388,6 +419,9 @@ def public_job(j):
         kind = o.get("kind") or str(o.get("id", "outputs/")).split("/")[0]
         if kind not in ("uploads", "outputs"):
             kind = "outputs"
+        o["kind"] = kind; o["name"] = name
+        o.setdefault("url", f"/media/{kind}/{quote(name)}")
+        o.setdefault("download_url", f"/media/{kind}/{quote(name)}?download=1")
         o.setdefault("display_name", clean_title(name))
         if "thumb_url" not in o:
             o["thumb_url"] = thumb_url_for(kind, name, o.get("probe"))
@@ -460,8 +494,65 @@ button{background:#e8a33d;color:#1d1408;font-weight:800;border:0}.err{color:#e05
 __ERR__<input type="password" name="password" placeholder="Mật khẩu" autocomplete="current-password" required>
 <button type="submit">Đăng nhập</button></form></body></html>"""
 
+# ---- Bản xem trước nhẹ: tạo nền 1 luồng, cache, không chặn phát/tải ----
+_preview_state = {}   # key -> "building" | "ready" | "error:<msg>"
+_preview_lock = threading.Lock()
+_preview_sem = threading.Semaphore(1)  # 1 proxy/lúc, nhường CPU cho stream
+
+def preview_key(kind, p):
+    st = p.stat()
+    return hashlib.sha1(f"{kind}/{p.name}:{st.st_size}:{int(st.st_mtime)}"
+                        .encode()).hexdigest()[:20]
+
+def ensure_preview(kind, p):
+    """Trả (state, url). File nhẹ sẵn -> phát thẳng file gốc. File nặng/
+    HEVC/AV1 -> tạo proxy nền, giao diện hiện poster + 'Đang tải bản
+    xem trước…' rồi tự phát khi xong. Tải về vẫn bản đầy đủ."""
+    try:
+        info = cached_probe(p)
+    except Exception:
+        info = {}
+    if not core.needs_preview_proxy(info):
+        return "ready", f"/media/{kind}/{quote(p.name)}"
+    key = preview_key(kind, p)
+    dst = PREVIEWS / f"{key}.mp4"
+    url = f"/preview/{key}.mp4"
+    if dst.exists() and dst.stat().st_size > 0:
+        return "ready", url
+    with _preview_lock:
+        st = _preview_state.get(key)
+        if st == "building":
+            return "building", url
+        if st and st.startswith("error:"):
+            # Cho thử lại sau lỗi cũ, nhưng báo trạng thái thật lần này
+            _preview_state[key] = "building"
+        else:
+            _preview_state[key] = "building"
+    def build():
+        with _preview_sem:
+            try:
+                if not (dst.exists() and dst.stat().st_size > 0):
+                    core.make_preview_proxy(str(p), str(dst))
+                with _preview_lock:
+                    _preview_state[key] = "ready"
+            except Exception as e:
+                with _preview_lock:
+                    _preview_state[key] = "error:" + str(e)[-200:]
+    threading.Thread(target=build, daemon=True).start()
+    return "building", url
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DuyNguyenStudio/1.0"
+    server_version = "DuyNguyenStudio/1.1"
+    # HTTP/1.1 keep-alive: Safari gửi nhiều Range liên tiếp trên cùng kết
+    # nối, không bắt tay TLS lại từng đoạn (nguyên nhân dừng chờ trên 5G).
+    protocol_version = "HTTP/1.1"
+    wbufsize = 1024 * 1024
+    def setup(self):
+        super().setup()
+        try:
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
     def log_message(self, fmt, *args):
         pass
     def send_json(self, obj, code=200):
@@ -503,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "downloader": dl.downloader_status(),
                                        "auth_required": bool(STUDIO_PASSWORD)})
             if not self.authed():
-                if path.startswith("/api/") or path.startswith("/media/") or path.startswith("/thumb/"):
+                if path.startswith(("/api/", "/media/", "/thumb/", "/preview/")):
                     return self.send_json({"error": "Cần đăng nhập."}, 401)
                 return self.send_login()
             if path in ("/", "/index.html"):
@@ -523,14 +614,37 @@ class Handler(BaseHTTPRequestHandler):
                 j = jobs.get(path.split("/")[-1])
                 self.send_json(public_job(j) if j else {"error": "Không thấy tác vụ."},
                                200 if j else 404)
+            elif path.startswith("/api/preview/"):
+                parts = path.strip("/").split("/", 3)  # api/preview/<kind>/<name>
+                if len(parts) < 4 or parts[2] not in ("uploads", "outputs"):
+                    return self.send_json({"error": "File không hợp lệ."}, 404)
+                base = UPLOADS if parts[2] == "uploads" else OUTPUTS
+                p = (base / Path(parts[3]).name).resolve()
+                if base.resolve() not in p.parents or not p.exists():
+                    return self.send_json({"error": "Không thấy file."}, 404)
+                state, url = ensure_preview(parts[2], p)
+                self.send_json({"state": state, "url": url})
+            elif path.startswith("/preview/"):
+                name = Path(path).name
+                if not re.fullmatch(r"[0-9a-f]{20}\.mp4", name):
+                    return self.send_json({"error": "Bản xem trước không hợp lệ."}, 404)
+                p = (PREVIEWS / name).resolve()
+                if PREVIEWS.resolve() not in p.parents or not p.exists():
+                    return self.send_json({"error": "Bản xem trước chưa sẵn sàng."}, 404)
+                self.serve_file(p, download=False)
             elif path.startswith("/media/"):
                 self.serve_media(path, parse_qs(u.query))
             elif path.startswith("/thumb/"):
                 self.serve_thumb(path)
             else:
                 self.send_json({"error": "Không thấy trang."}, 404)
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
         except Exception as e:
-            self.send_json({"error": str(e)}, 500)
+            try:
+                self.send_json({"error": str(e)}, 500)
+            except Exception:
+                self.close_connection = True
 
     def serve_media(self, path, query):
         parts = path.strip("/").split("/", 2)  # media/<kind>/<name>
@@ -540,46 +654,75 @@ class Handler(BaseHTTPRequestHandler):
         p = (base / Path(parts[2]).name).resolve()
         if base.resolve() not in p.parents or not p.exists():
             return self.send_json({"error": "Không thấy file."}, 404)
-        size = p.stat().st_size
+        self.serve_file(p, download=query.get("download", ["0"])[0] == "1")
+
+    def serve_file(self, p, download=False):
+        """Phát file có Range chuẩn cho Safari/iPhone: 206 + Content-Range +
+        Accept-Ranges, keep-alive HTTP/1.1, sendfile zero-copy, ETag/cache
+        riêng tư để Safari không tải lại từ đầu khi tua/phát tiếp."""
+        st = p.stat(); size = st.st_size
         mime = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
-        if p.suffix.lower() == ".mp4":
+        if p.suffix.lower() in (".mp4", ".m4v"):
             mime = "video/mp4"
         elif p.suffix.lower() == ".mp3":
             mime = "audio/mpeg"
-        download = query.get("download", ["0"])[0] == "1"
-        disp = "attachment" if download else "inline"
+        etag = f'"{size:x}-{int(st.st_mtime):x}"'
+        if not download and self.headers.get("If-None-Match") == etag \
+                and not self.headers.get("Range"):
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("Content-Length", "0")
+            self.end_headers(); return
         rng = self.headers.get("Range", "")
-        m = re.match(r"bytes=(\d*)-(\d*)", rng or "")
-        # Stream theo chunk 256 KB: video dài không nạp vào RAM
+        m = re.match(r"bytes=(\d*)-(\d*)$", (rng or "").strip())
         start, end, code = 0, size - 1, 200
         if m and (m.group(1) or m.group(2)):
-            start = int(m.group(1)) if m.group(1) else max(0, size - int(m.group(2)))
-            end = int(m.group(2)) if m.group(2) and m.group(1) else size - 1
+            if m.group(1):
+                start = int(m.group(1))
+                end = int(m.group(2)) if m.group(2) else size - 1
+            else:  # suffix range: N byte cuối
+                start = max(0, size - int(m.group(2)))
+                end = size - 1
             end = min(end, size - 1); code = 206
             if start > end or start >= size:
                 self.send_response(416)
                 self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", "0")
                 self.end_headers(); return
-        length = end - start + 1
+        length = max(0, end - start + 1) if size else 0
         self.send_response(code)
         if code == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.send_header("Content-Type", mime)
         self.send_header("Accept-Ranges", "bytes")
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control",
+                         "private, max-age=3600" if not download else "private, no-store")
         self.send_header("Content-Disposition",
-                         f"{disp}; filename*=UTF-8''{quote(p.name)}")
+                         f"{'attachment' if download else 'inline'}; "
+                         f"filename*=UTF-8''{quote(p.name)}")
         self.send_header("Content-Length", str(length))
         self.end_headers()
-        with open(p, "rb") as f:
-            f.seek(start); remain = length
-            while remain > 0:
-                chunk = f.read(min(256 * 1024, remain))
-                if not chunk:
-                    break
-                self.wfile.write(chunk); remain -= len(chunk)
+        if length == 0:
+            return
+        try:
+            self.wfile.flush()
+            with open(p, "rb") as f:
+                sent, offset = 0, start
+                while sent < length:
+                    n = os.sendfile(self.connection.fileno(), f.fileno(),
+                                    offset, min(4 * 1024 * 1024, length - sent))
+                    if n <= 0:
+                        break
+                    sent += n; offset += n
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.close_connection = True  # iPhone ngắt đoạn đệm: bình thường
 
-
-    _thumb_lock = threading.Lock()
+    _thumb_locks = {}
+    _thumb_locks_guard = threading.Lock()
+    _thumb_sem = threading.Semaphore(2)
     def serve_thumb(self, path):
         """Ảnh bìa video/ảnh cho lịch sử: tạo lười lần đầu rồi cache trong
         DATA_DIR/thumbs. Đã qua kiểm tra đăng nhập ở do_GET."""
@@ -595,9 +738,14 @@ class Handler(BaseHTTPRequestHandler):
                            .encode()).hexdigest()[:20]
         thumb = THUMBS / f"{key}.jpg"
         if not thumb.exists():
-            with Handler._thumb_lock:
-                if not thumb.exists() and not core.make_thumbnail(str(p), str(thumb)):
-                    return self.send_json({"error": "Chưa tạo được ảnh bìa."}, 404)
+            with Handler._thumb_locks_guard:
+                lock = Handler._thumb_locks.setdefault(key, threading.Lock())
+            with lock:
+                if not thumb.exists():
+                    with Handler._thumb_sem:  # tối đa 2 ảnh bìa/lúc
+                        ok = core.make_thumbnail(str(p), str(thumb))
+                    if not ok:
+                        return self.send_json({"error": "Chưa tạo được ảnh bìa."}, 404)
         body = thumb.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", "image/jpeg")
@@ -652,6 +800,8 @@ class Handler(BaseHTTPRequestHandler):
                                         break
                                     out.write(chunk); left -= len(chunk)
                             saved.append(file_info(dest, "uploads"))
+                            try: ensure_preview("uploads", dest)
+                            except Exception: pass
                     self.send_json({"files": saved})
                 finally:
                     tmp.unlink(missing_ok=True)
@@ -701,7 +851,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    request_queue_size = 32
+    request_queue_size = 64
+    allow_reuse_address = True
 
 def main():
     load_history()

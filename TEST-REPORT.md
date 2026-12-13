@@ -270,3 +270,10 @@ Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chí
 - Âm thanh hiện biểu tượng ♪ + nhãn "Âm thanh"; ảnh tải lên hiện chính ảnh đó; xem trước video có poster.
 - Tên thân thiện tiếng Việt cho mọi loại tác vụ/trạng thái (vd `iphone_convert`→"Chuyển bản iPhone", `done`→"Hoàn thành", `interrupted`→"Đã dừng"); tiêu đề sạch bỏ mã băm/mã số dài/hậu tố kỹ thuật; thẻ lịch sử có ảnh bìa 92×132, chạm để phát ngay trong thẻ, nút tải full-width bên dưới.
 - Kiểm thử local: lịch sử cũ kiểu ảnh chụp màn hình được bổ sung nhãn/tiêu đề/ảnh bìa; thumbnail 200 JPEG 25.412 byte, chưa đăng nhập 401, cache dùng lại; upload AV1/MP3/ảnh đều có hình hoặc biểu tượng nhạc; job Tách MP3 thật hoàn thành 320 kbps; health/downloader probe MP4 trực tiếp OK; JS `node --check` đạt.
+
+## Sửa xem trước dừng liên tục trên iPhone (2026-12-13 tối)
+- Nguyên nhân: bản iPhone CRF19 của quay màn hình bitrate cao (mẫu 26s 1080x1920 đo 9,79 Mbps/30,3 MB) phát thẳng qua 5G bị chờ đệm; máy chủ HTTP/1.0 bắt tay lại từng Range; /api/files spawn ffprobe hàng loạt; khóa ảnh bìa toàn cục.
+- Sửa: bản xem trước nhẹ tự tạo nền (tối đa 720x1280, 30fps, H.264 trần 3,5 Mbps, AAC 128k, Fast Start, keyframe 2s, cache DATA_DIR/previews trần 300) chỉ để phát; nút tải vẫn bản iPhone đầy đủ. Tạo sẵn sau tải lên/tác vụ xong; giao diện hiện poster + "Đang tải bản xem trước…".
+- Máy chủ: HTTP/1.1 keep-alive, TCP_NODELAY, Range 206 chuẩn (đầu/giữa/cuối/suffix), sendfile, ETag/cache riêng tư, cache ffprobe, ảnh bìa tối đa 2/lúc khóa theo từng file.
+- Đo thật: proxy mẫu 26s = 720x1280, 1,5 Mbps, 4,65 MB, moov trước mdat; Range 4/4 đúng byte trên cùng kết nối; 64 yêu cầu đồng thời (stream+lịch sử+ảnh bìa+danh sách) đều 200/206; MP3 321 kbps; probe MP4 trực tiếp ok; giao diện sáng + ảnh bìa giữ nguyên.
+- Lưu thẳng vào Ảnh: nút chính "Lưu vào Ảnh" dùng Web Share API (fetch theo đoạn hiện %, hủy được, canShare/share file H.264 để iOS hiện "Lưu Video"); iOS hết hạn cử chỉ chạm thì nút đổi "Bấm để lưu vào Ảnh" bấm lại lưu ngay; trình duyệt không hỗ trợ thì fallback Tải file + hướng dẫn. Áp dụng kết quả xử lý/tải link/lịch sử/xem trước. Kiểm thử mock canShare/share + fallback đạt, JS syntax đạt.

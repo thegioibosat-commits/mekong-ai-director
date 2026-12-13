@@ -168,7 +168,7 @@ function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.heigh
  (f.size/1048576).toFixed(2)+" MB"].filter(Boolean).join(" · ");
  const isVid=!!p.has_video, orig=f.variant==="original";
  const dlBtn=orig?`<a class="dl secondary" href="${f.download_url}" download>Bản gốc</a>`
-  :`<a class="dl" href="${f.download_url}" download>${isVid?"Tải xuống / lưu về iPhone (H.264)":"Tải xuống / lưu về iPhone"}</a>`;
+  :saveBtnHtml(f.download_url,f.name,isVid?"Lưu vào Ảnh":"Lưu / chia sẻ file");
  const conv=f.needs_iphone?`<button onclick="convertIphone('${f.id}')">Chuyển bản iPhone (H.264)</button>`:"";
  const note=f.needs_iphone?`<br><small class="warn">Bản này iPhone có thể không phát/lưu — bấm Chuyển bản iPhone.</small>`:"";
  return `<div class="file"><div class="filerow">${thumbHtml(f,`preview('${f.id}')`)}
@@ -199,17 +199,93 @@ function renderOrder(){const byId=Object.fromEntries([...uploads,...outputs].map
 let dragI=null;function dragStart(e,i){dragI=i}
 function dropClip(e,i){e.preventDefault();const[m]=order.splice(dragI,1);order.splice(i,0,m);renderOrder()}
 function move(i,d){const j=i+d;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];renderOrder()}
+
+
+// Lưu thẳng vào Ảnh (Sưu tập) trên iPhone qua Web Share API:
+// tải file theo từng đoạn hiện %, rồi mở bảng chia sẻ iOS có "Lưu Video".
+const _shareBlobs={};
+function saveBtnHtml(url,name,label){
+ return `<button type="button" class="savephotos" data-url="${esc(url)}" data-name="${esc(name)}" onclick="saveToPhotos(this)">${label||"Lưu vào Ảnh"}</button>
+ <a class="dl secondary" href="${esc(url)}" download>Tải file</a>`;
+}
+async function shareFileNow(file){
+ if(!(navigator.canShare&&navigator.canShare({files:[file]})))return false;
+ await navigator.share({files:[file],title:file.name});
+ return true;
+}
+async function saveToPhotos(btn){
+ const url=btn.dataset.url,name=btn.dataset.name||"video.mp4";
+ const old=btn.textContent;
+ // Lần bấm 2: file đã tải xong, chia sẻ ngay trong cử chỉ chạm mới
+ if(_shareBlobs[url]){
+  try{ if(await shareFileNow(_shareBlobs[url])){btn.textContent="Đã mở bảng lưu vào Ảnh";return;} }
+  catch(e){ if(e.name==="AbortError"){btn.textContent=old;return;} }
+ }
+ if(!(navigator.share&&navigator.canShare)){
+  btn.insertAdjacentHTML("afterend",`<p class="sub">Trình duyệt này chưa hỗ trợ lưu thẳng vào Ảnh. Bấm “Tải file”, mở file rồi chọn Chia sẻ → Lưu Video.</p>`);
+  return;
+ }
+ const ctrl=new AbortController();
+ const cancel=document.createElement("button");
+ cancel.type="button";cancel.className="danger";cancel.textContent="Hủy lưu";
+ cancel.onclick=()=>ctrl.abort();btn.after(cancel);
+ btn.disabled=true;
+ try{
+  const resp=await fetch(url,{signal:ctrl.signal});
+  if(!resp.ok)throw new Error("Không tải được file ("+resp.status+")");
+  const total=+resp.headers.get("Content-Length")||0;
+  const reader=resp.body.getReader();const chunks=[];let got=0;
+  while(true){const{done,value}=await reader.read();if(done)break;
+   chunks.push(value);got+=value.length;
+   btn.textContent=total?`Đang chuẩn bị lưu… ${Math.min(100,Math.round(got/total*100))}%`
+                        :`Đang chuẩn bị lưu… ${(got/1048576).toFixed(1)} MB`;}
+  const type=name.toLowerCase().endsWith(".mp3")?"audio/mpeg":
+             /\.(jpg|jpeg)$/i.test(name)?"image/jpeg":"video/mp4";
+  const file=new File(chunks,name,{type});
+  _shareBlobs[url]=file;
+  btn.disabled=false;cancel.remove();
+  try{
+   if(await shareFileNow(file)){btn.textContent="Đã mở bảng lưu vào Ảnh — chọn Lưu Video";return;}
+   throw new Error("unsupported");
+  }catch(e){
+   if(e.name==="AbortError"){btn.textContent=old;return;}
+   // iOS hết hạn cử chỉ chạm sau khi tải lâu: bấm lại là lưu ngay
+   btn.textContent="Bấm để lưu vào Ảnh";
+  }
+ }catch(e){
+  btn.disabled=false;cancel.remove();
+  btn.textContent=e.name==="AbortError"?old:"Chưa lưu được — bấm thử lại";
+  if(e.name!=="AbortError")btn.insertAdjacentHTML("afterend",
+   `<p class="sub">Chưa lưu thẳng được (${esc(e.message)}). Bấm “Tải file”, mở file rồi chọn Chia sẻ → Lưu Video.</p>`);
+ }
+}
+
+async function playPreview(box,f,autoplay){
+ const poster=f.thumb_url?`<img src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}" style="width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:14px">`:"";
+ box.innerHTML=poster+`<p class="sub">Đang tải bản xem trước…</p>`;
+ try{
+  for(let i=0;i<120;i++){
+   const d=await api("/api/preview/"+f.id);
+   if(d.state==="ready"){
+    box.innerHTML=`<video controls ${autoplay?"autoplay":""} playsinline preload="auto" ${f.thumb_url?`poster="${esc(f.thumb_url)}"`:""} src="${esc(d.url)}"></video>`;
+    const v=box.querySelector("video"); if(v&&autoplay)v.play().catch(()=>{});
+    return;
+   }
+   await new Promise(r=>setTimeout(r,700));
+  }
+  box.innerHTML=poster+`<p class="warn">Bản xem trước tải hơi lâu, bấm Xem video lại giúp em.</p>`;
+ }catch(e){box.innerHTML=poster+`<p class="err">${esc(e.message)}</p>`}
+}
 function preview(id){const f=[...uploads,...outputs].find(x=>x.id===id);if(!f)return;
  const ext=f.name.split(".").pop().toLowerCase();
  if(["mp4","mov","webm","m4v","mkv"].includes(ext)){
-  if(f.needs_iphone)
-   $("preview").innerHTML=`<p class="warn">Video gốc (${f.probe?.video_codec||""}) iPhone không phát trực tiếp được nên màn hình sẽ đen. Bấm nút dưới để tạo bản iPhone H.264, xong xem và lưu vào Ảnh bình thường.</p>
-    <p><button onclick="convertIphone('${f.id}')">Chuyển bản iPhone (H.264)</button>
-    <a class="dl secondary" href="${f.download_url}" download>Bản gốc</a></p>`;
-  else
-   $("preview").innerHTML=`<video controls playsinline preload="metadata" ${f.thumb_url?`poster="${esc(f.thumb_url)}"`:""} src="${f.url}"></video>
+   $("preview").innerHTML=`<div id="previewPlayer"></div>
    <p><b>${dispName(f)}</b></p>
-   <p><a class="dl" href="${f.download_url}" download>Tải xuống / lưu về iPhone (H.264)</a></p>`;}
+   ${f.needs_iphone?`<p class="warn">Bản gốc iPhone không lưu trực tiếp được, xem trước bằng bản nhẹ; bấm Chuyển bản iPhone để lưu vào Ảnh.</p>
+   <p><button onclick="convertIphone('${f.id}')">Chuyển bản iPhone (H.264)</button>
+   <a class="dl secondary" href="${f.download_url}" download>Bản gốc</a></p>`
+   :`<p>${saveBtnHtml(f.download_url,f.name,"Lưu vào Ảnh")}</p>`}`;
+   playPreview($("previewPlayer"),f,true);}
  else if(["mp3","wav","m4a","aac","ogg"].includes(ext))
   $("preview").innerHTML=`<div class="filerow">${thumbHtml(f,"")}<div class="fileinfo"><b>${dispName(f)}</b><small>Âm thanh</small></div></div><audio controls src="${f.url}"></audio>
    <p><a class="dl" href="${f.download_url}" download>Tải âm thanh</a></p>`;
@@ -278,9 +354,8 @@ function toggleHistPlayer(pid,fileId){const box=$(pid);if(!box)return;
    f=(window._histOutputs||{})[fileId]}
  if(!f)return;
  if(f.is_audio)box.innerHTML=`<audio controls autoplay src="${f.url}"></audio>`;
- else if(f.needs_iphone)box.innerHTML=`<p class="warn">Bản này iPhone không phát trực tiếp được. Bấm Chuyển bản iPhone bên dưới.</p>`;
  else if((f.probe?.has_video)||/\.(mp4|mov|m4v|webm)$/i.test(f.name||""))
-  box.innerHTML=`<video controls autoplay playsinline ${f.thumb_url?`poster="${esc(f.thumb_url)}"`:""} src="${f.url}"></video>`;
+  playPreview(box,f,true);
  else box.innerHTML=`<img src="${f.url}" alt="${dispName(f)}" style="width:100%;border-radius:14px">`;
  box.scrollIntoView({behavior:"smooth",block:"nearest"})}
 async function loadHistory(){try{const d=await api("/api/history");
@@ -341,7 +416,7 @@ document.querySelectorAll("nav.bottomnav a").forEach(a=>a.addEventListener("clic
  document.querySelectorAll("nav.bottomnav a").forEach(x=>x.classList.remove("active"));a.classList.add("active")}));
 function outButtons(o){const orig=o.variant==="original";
  return orig?`<a class="dl secondary" href="${o.download_url}" download>Bản gốc</a>`
- :`<a class="dl" href="${o.download_url}" download>${o.probe?.has_video?"Tải xuống / lưu về iPhone (H.264)":"Tải xuống / lưu về iPhone"}</a>`}
+ :saveBtnHtml(o.download_url,o.name,o.probe?.has_video?"Lưu vào Ảnh":"Lưu / chia sẻ file")}
 async function convertIphone(id){try{const j=await api("/api/jobs",{method:"POST",
  headers:{"Content-Type":"application/json"},
  body:JSON.stringify({type:"iphone_convert",inputs:[id],params:{}})});

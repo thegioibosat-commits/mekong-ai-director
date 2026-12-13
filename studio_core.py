@@ -174,6 +174,54 @@ def convert_iphone(src, dst, progress_cb=None, cancel_event=None):
         raise
     return [str(dst)]
 
+PREVIEW_MAX_BITRATE = 4_500_000  # trên mức này 5G dễ dừng chờ đệm
+
+def needs_preview_proxy(info):
+    """Cần bản xem trước nhẹ khi file gốc nặng cho mạng di động hoặc
+    iPhone không phát trực tiếp (HEVC/AV1, moov cuối, bitrate cao như
+    quay màn hình chuyển CRF19 có thể 15-30 Mbps)."""
+    if not info or not info.get("has_video"):
+        return False
+    if not iphone_compatible(info):
+        return True
+    if (info.get("bit_rate") or 0) > PREVIEW_MAX_BITRATE:
+        return True
+    if (info.get("width") or 0) > 720 or (info.get("height") or 0) > 1280:
+        return True
+    return False
+
+def make_preview_proxy(src, dst):
+    """Bản xem trước nhẹ CHỈ để phát trong tool: tối đa 720x1280, 30fps,
+    H.264 trần ~3,5 Mbps, AAC 128k, Fast Start, keyframe mỗi 2 giây để
+    tua nhanh. File tải về vẫn là bản iPhone chất lượng đầy đủ."""
+    info = probe(src)
+    dst = Path(dst); dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.stem + ".part.mp4")
+    vf = ("scale='min(720,iw)':'min(1280,ih)':"
+          "force_original_aspect_ratio=decrease:force_divisible_by=2,"
+          "fps=30,setsar=1,format=yuv420p")
+    args = ["-i", src, "-map", "0:v:0"]
+    if info.get("has_audio"):
+        args += ["-map", "0:a:0"]
+    args += ["-vf", vf, "-c:v", "libx264", "-profile:v", "high",
+             "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "3500k",
+             "-bufsize", "7000k", "-preset", "superfast",
+             "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+             "-threads", THREADS]
+    if info.get("has_audio"):
+        args += ["-c:a", "aac", "-profile:a", "aac_low", "-b:a", "128k",
+                 "-ar", "48000", "-ac", "2"]
+    else:
+        args += ["-an"]
+    args += ["-movflags", "+faststart", str(tmp)]
+    try:
+        run_ffmpeg(args, info["duration"])
+        tmp.replace(dst)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return str(dst)
+
 # 1. Tách MP3 từ video
 def extract_mp3(src, dst, progress_cb=None, cancel_event=None, bitrate="320k"):
     run_ffmpeg(["-i", src, "-vn", "-c:a", "libmp3lame", "-b:a", bitrate,
@@ -574,7 +622,7 @@ def make_thumbnail(src, dst, at=1.0):
             cmd += ["-ss", str(ss)]
         cmd += ["-i", str(src), "-frames:v", "1", "-update", "1",
                 "-vf", "scale='min(360,iw)':-2,format=yuvj420p", "-q:v", "4",
-                "-threads", THREADS, str(tmp)]
+                "-threads", "1", str(tmp)]  # 1 luồng: không tranh CPU với luồng phát video
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
         except Exception:
