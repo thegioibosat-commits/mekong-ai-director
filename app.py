@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+"""DUY NGUYỄN – VIDEO & AUDIO STUDIO (local, không đăng nhập, không API trả phí).
+Chạy: python3 app.py  →  http://127.0.0.1:8765
+Chỉ dùng thư viện chuẩn Python + ffmpeg/ffprobe."""
+import hashlib, hmac, json, mimetypes, mmap, os, re, secrets, shutil
+import threading, time, traceback, uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs, unquote, quote
+import studio_core as core
+
+ROOT = Path(__file__).resolve().parent
+# Railway: gắn volume tại /data và đặt DATA_DIR=/data. Local: ./data
+DATA = Path(os.environ.get("DATA_DIR") or os.environ.get("STUDIO_DATA_DIR")
+            or (ROOT / "data"))
+UPLOADS, OUTPUTS, TMP = DATA / "uploads", DATA / "outputs", DATA / "tmp"
+HISTORY_FILE = DATA / "history.json"
+for d in (UPLOADS, OUTPUTS, TMP):
+    d.mkdir(parents=True, exist_ok=True)
+
+MAX_UPLOAD = int(os.environ.get("STUDIO_MAX_UPLOAD_MB", "500")) * 1024 * 1024
+MAX_HISTORY = 200
+MAX_QUEUE = int(os.environ.get("STUDIO_MAX_QUEUE", "20"))
+RETENTION_DAYS = float(os.environ.get("STUDIO_RETENTION_DAYS", "14"))
+MAX_DATA_MB = int(os.environ.get("STUDIO_MAX_DATA_MB", "4096"))
+# Xác thực dài hạn cho service công khai: đặt STUDIO_PASSWORD (và nên đặt
+# STUDIO_SECRET riêng). Không đặt mật khẩu = mở như bản local. Cookie ký
+# HMAC, hạn 30 ngày, không phải đăng nhập lại liên tục trên iPhone.
+STUDIO_PASSWORD = (os.environ.get("STUDIO_PASSWORD")
+                   or os.environ.get("DIRECTOR_PASSWORD", ""))
+STUDIO_SECRET = (os.environ.get("STUDIO_SECRET") or STUDIO_PASSWORD or "local").encode()
+COOKIE_NAME = "duy_nguyen_studio"
+COOKIE_DAYS = 30
+
+def make_cookie():
+    exp = int(time.time()) + COOKIE_DAYS * 86400
+    sig = hmac.new(STUDIO_SECRET, f"ok.{exp}".encode(), hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+def cookie_ok(value):
+    try:
+        exp, sig = (value or "").split(".", 1)
+        if int(exp) < time.time():
+            return False
+        want = hmac.new(STUDIO_SECRET, f"ok.{exp}".encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(sig, want)
+    except Exception:
+        return False
+
+def cleanup_data(force=False):
+    """Dọn file tạm + file cũ quá retention + vượt trần dung lượng (cũ nhất trước).
+    Không xóa file đang thuộc tác vụ queued/running."""
+    removed, freed = 0, 0
+    busy = set()
+    for j in list(jobs.values()):
+        if j.get("status") in ("queued", "running"):
+            for fid in j.get("inputs") or []:
+                busy.add(Path(str(fid)).name)
+            for o in j.get("outputs") or []:
+                busy.add(Path(str(o.get("name", ""))).name)
+    for p in list(TMP.iterdir()):
+        try:
+            shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+            removed += 1
+        except Exception:
+            pass
+    files = []
+    for base in (UPLOADS, OUTPUTS):
+        for p in base.iterdir():
+            if p.is_file():
+                files.append(p)
+    now = time.time()
+    if RETENTION_DAYS > 0:
+        for p in list(files):
+            if p.name not in busy and now - p.stat().st_mtime > RETENTION_DAYS * 86400:
+                freed += p.stat().st_size; p.unlink(missing_ok=True)
+                removed += 1; files.remove(p)
+    total = sum(p.stat().st_size for p in files if p.exists())
+    cap = MAX_DATA_MB * 1024 * 1024
+    if cap > 0 and total > cap:
+        for p in sorted(files, key=lambda x: x.stat().st_mtime):
+            if total <= cap:
+                break
+            if p.name in busy or now - p.stat().st_mtime < 3600:
+                continue
+            freed += p.stat().st_size; total -= p.stat().st_size
+            p.unlink(missing_ok=True); removed += 1
+    return {"removed": removed, "freed_bytes": freed,
+            "data_bytes": total, "retention_days": RETENTION_DAYS,
+            "max_data_mb": MAX_DATA_MB}
+jobs = {}            # id -> dict
+job_queue = []       # hàng đợi FIFO, chạy 1 tác vụ/lúc để giới hạn CPU/RAM
+queue_lock = threading.Lock()
+queue_event = threading.Event()
+
+def load_history():
+    if HISTORY_FILE.exists():
+        try:
+            for j in json.loads(HISTORY_FILE.read_text()):
+                j["status"] = "interrupted" if j.get("status") in ("queued", "running") else j.get("status")
+                j["_cancel"] = threading.Event()
+                jobs[j["id"]] = j
+        except Exception:
+            pass
+
+history_lock = threading.Lock()
+def save_history():
+    with history_lock:
+        items = sorted(jobs.values(), key=lambda x: x["created_at"], reverse=True)[:MAX_HISTORY]
+        items = [{k: v for k, v in j.items() if not k.startswith("_")} for j in items]
+        tmp = HISTORY_FILE.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1))
+        tmp.replace(HISTORY_FILE)
+
+def safe_name(name):
+    name = Path(unquote(name or "file")).name
+    name = re.sub(r"[^\w.\-À-ỹ ]+", "_", name, flags=re.UNICODE).strip() or "file"
+    return name[:120]
+
+def file_info(path, kind):
+    p = Path(path)
+    info = {"id": f"{kind}/{p.name}", "name": p.name, "kind": kind,
+            "size": p.stat().st_size, "url": f"/media/{kind}/{quote(p.name)}",
+            "download_url": f"/media/{kind}/{quote(p.name)}?download=1"}
+    try:
+        info["probe"] = core.probe(p)
+    except Exception as e:
+        info["probe"] = {"error": str(e)[:200]}
+    return info
+
+def resolve_input(fid):
+    kind, _, name = str(fid).partition("/")
+    base = {"uploads": UPLOADS, "outputs": OUTPUTS}.get(kind)
+    if not base:
+        raise ValueError(f"File không hợp lệ: {fid}")
+    p = (base / Path(name).name).resolve()
+    if base.resolve() not in p.parents or not p.exists():
+        raise ValueError(f"Không thấy file: {fid}")
+    return str(p)
+
+def run_job(job):
+    job["status"] = "running"; job["started_at"] = time.time(); save_history()
+    cancel = job["_cancel"]
+    def prog(p):
+        job["progress"] = int(p)
+    try:
+        inputs = [resolve_input(i) for i in job["inputs"]]
+        params = job.get("params") or {}
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        stem = Path(inputs[0]).stem if inputs else "output"
+        out = lambda suffix: str(OUTPUTS / f"{stem}-{job['type']}-{stamp}-{job['id'][:6]}{suffix}")
+        t = job["type"]
+        if t == "extract_mp3":
+            outs = core.extract_mp3(inputs[0], out(".mp3"), prog, cancel)
+        elif t == "extract_audio":
+            outs = core.extract_audio(inputs[0], out(".wav"), prog, cancel)
+        elif t == "demucs":
+            d = OUTPUTS / f"{stem}-demucs-{stamp}-{job['id'][:6]}"
+            outs = core.separate_demucs(inputs[0], d, prog, cancel)
+            # Đưa file kết quả ra outputs/ để tải trực tiếp
+            flat = []
+            for o in outs:
+                dest = OUTPUTS / f"{stem}-{'giong-noi' if 'vocals' in Path(o).name and 'no_' not in Path(o).name else 'nhac-nen'}-{stamp}-{job['id'][:6]}.mp3"
+                shutil.copy2(o, dest); flat.append(str(dest))
+            shutil.rmtree(d, ignore_errors=True)
+            outs = flat
+        elif t == "mute":
+            outs = core.mute_video(inputs[0], out(".mp4"), prog, cancel,
+                                   preset=params.get("preset", True))
+        elif t == "trim":
+            suffix = ".mp3" if params.get("audio_only") else ".mp4"
+            outs = core.trim_media(inputs[0], out(suffix),
+                                   float(params.get("start") or 0),
+                                   float(params["end"]) if params.get("end") else None,
+                                   prog, cancel, preset=params.get("preset", True))
+        elif t == "merge_videos":
+            outs = core.merge_videos(inputs, out(".mp4"),
+                                     float(params.get("crossfade", 0.5)), prog, cancel)
+        elif t == "merge_music":
+            outs = core.merge_music(inputs, out(".mp3"),
+                                    float(params.get("crossfade", 1.0)), prog, cancel)
+        elif t == "mix_audio":
+            if len(inputs) < 2:
+                raise ValueError("Cần chọn video trước, nhạc nền sau.")
+            outs = core.mix_background(inputs[0], inputs[1], out(".mp4"),
+                                       float(params.get("music_volume", 0.25)),
+                                       float(params.get("original_volume", 1.0)), prog, cancel)
+        elif t == "speed":
+            outs = core.change_speed(inputs[0], out(".mp4"),
+                                     float(params.get("speed", 1.5)), prog, cancel)
+        elif t == "logo":
+            if len(inputs) < 2:
+                raise ValueError("Cần chọn video trước, ảnh logo sau.")
+            outs = core.overlay_logo(inputs[0], inputs[1], out(".mp4"),
+                                     params.get("position", "bottom-right"),
+                                     float(params.get("size_percent", 18)),
+                                     float(params.get("opacity", 0.85)),
+                                     int(params.get("margin", 36)), prog, cancel)
+        elif t == "crop":
+            outs = core.crop_ratio(inputs[0], out(".mp4"), params.get("ratio", "9:16"), prog, cancel)
+        elif t == "extract_frame":
+            outs = core.extract_frame(inputs[0], out(".jpg"),
+                                      float(params.get("at", 1.0)), prog, cancel)
+        elif t == "export":
+            outs = core.export_separate(inputs[0], OUTPUTS, params.get("kind", "video"), prog, cancel)
+        else:
+            raise ValueError(f"Loại tác vụ không hỗ trợ: {t}")
+        job["outputs"] = [file_info(o, "outputs") for o in outs]
+        job["status"] = "done"; job["progress"] = 100
+    except core.JobCancelled as e:
+        job["status"] = "cancelled"; job["error"] = str(e)
+    except core.DemucsUnavailable as e:
+        job["status"] = "failed"; job["error"] = str(e)
+    except Exception as e:
+        job["status"] = "failed"; job["error"] = str(e)[-1500:]
+        traceback.print_exc()
+    finally:
+        job["finished_at"] = time.time()
+        # Dọn file tạm của tác vụ, không để dung lượng tăng vô hạn
+        shutil.rmtree(TMP / job["id"], ignore_errors=True)
+        save_history()
+        try:
+            cleanup_data()
+        except Exception:
+            pass
+
+def worker():
+    while True:
+        queue_event.wait()
+        with queue_lock:
+            job = job_queue.pop(0) if job_queue else None
+            if not job_queue:
+                queue_event.clear()
+        if job:
+            try:
+                if job["_cancel"].is_set():
+                    job["status"] = "cancelled"; save_history()
+                else:
+                    run_job(job)
+            except Exception:
+                traceback.print_exc()
+                job["status"] = "failed"
+                job["error"] = "Lỗi nội bộ khi chạy tác vụ (xem log máy chủ)."
+                try: save_history()
+                except Exception: pass
+
+def public_job(j):
+    return {k: v for k, v in j.items() if not k.startswith("_")}
+
+def parse_multipart_file(path, content_type):
+    """Tách multipart từ file tạm qua mmap (nhiều file, không nạp cả body vào RAM).
+    Trả [(tên file, offset, độ dài)] trỏ vào file tạm."""
+    m = re.search(r"boundary=(.+)", content_type or "")
+    if not m:
+        raise ValueError("Thiếu boundary khi tải file.")
+    boundary = b"--" + m.group(1).strip().strip('"').encode()
+    size = Path(path).stat().st_size
+    if size == 0:
+        return []
+    files = []
+    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+        pos = 0
+        while True:
+            start = mm.find(boundary, pos)
+            if start < 0:
+                break
+            head_start = start + len(boundary)
+            if mm[head_start:head_start + 2] == b"--":
+                break
+            head_end = mm.find(b"\r\n\r\n", head_start)
+            if head_end < 0:
+                break
+            head = bytes(mm[head_start:head_end])
+            data_start = head_end + 4
+            nxt = mm.find(b"\r\n" + boundary, data_start)
+            if nxt < 0:
+                break
+            fm = re.search(rb'filename="([^"]*)"', head)
+            if fm and fm.group(1):
+                files.append((fm.group(1).decode("utf-8", "ignore"),
+                              data_start, nxt - data_start))
+            pos = nxt + 2
+    return files
+
+LOGIN_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</title>
+<style>body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#171310;color:#f5ead9;
+display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.card{width:100%;max-width:420px;background:#241d18;border:1px solid #4a3a2c;border-radius:16px;padding:22px}
+h1{font-size:19px}input,button{width:100%;min-height:56px;font-size:17px;border-radius:12px;
+box-sizing:border-box;margin-top:12px;padding:12px}input{background:#171310;color:#f5ead9;border:1px solid #4a3a2c}
+button{background:#e8a33d;color:#1d1408;font-weight:800;border:0}.err{color:#e05d4f}</style></head>
+<body><form class="card" method="post" action="/login">
+<h1>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</h1>
+<p>Nhập mật khẩu một lần, máy sẽ nhớ đăng nhập 30 ngày.</p>
+__ERR__<input type="password" name="password" placeholder="Mật khẩu" autocomplete="current-password" required>
+<button type="submit">Đăng nhập</button></form></body></html>"""
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "DuyNguyenStudio/1.0"
+    def log_message(self, fmt, *args):
+        pass
+    def send_json(self, obj, code=200):
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+    def read_body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_UPLOAD:
+            raise ValueError(f"File vượt giới hạn {MAX_UPLOAD // 1024 // 1024} MB.")
+        return self.rfile.read(n) if n else b""
+
+    def authed(self):
+        if not STUDIO_PASSWORD:
+            return True
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == COOKIE_NAME and cookie_ok(v):
+                return True
+        return False
+
+    def send_login(self, error=""):
+        body = LOGIN_HTML.replace("__ERR__",
+            f'<p class="err">{error}</p>' if error else "").encode()
+        self.send_response(401 if error else 200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+
+    def do_GET(self):
+        u = urlparse(self.path); path = unquote(u.path)
+        try:
+            if path == "/api/health":
+                # Health nhẹ cho Railway: không import torch, không cần đăng nhập
+                return self.send_json({"ok": True, "app": "DUY NGUYỄN – VIDEO & AUDIO STUDIO",
+                                       "demucs": core.demucs_status(),
+                                       "auth_required": bool(STUDIO_PASSWORD)})
+            if not self.authed():
+                if path.startswith("/api/") or path.startswith("/media/"):
+                    return self.send_json({"error": "Cần đăng nhập."}, 401)
+                return self.send_login()
+            if path in ("/", "/index.html"):
+                body = (ROOT / "static" / "index.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers(); self.wfile.write(body)
+            elif path == "/api/files":
+                files = [file_info(p, "uploads") for p in sorted(UPLOADS.iterdir()) if p.is_file()]
+                outs = [file_info(p, "outputs") for p in sorted(OUTPUTS.iterdir()) if p.is_file()]
+                self.send_json({"uploads": files, "outputs": outs})
+            elif path == "/api/jobs" or path == "/api/history":
+                items = sorted(jobs.values(), key=lambda x: x["created_at"], reverse=True)
+                self.send_json({"jobs": [public_job(j) for j in items]})
+            elif path.startswith("/api/jobs/"):
+                j = jobs.get(path.split("/")[-1])
+                self.send_json(public_job(j) if j else {"error": "Không thấy tác vụ."},
+                               200 if j else 404)
+            elif path.startswith("/media/"):
+                self.serve_media(path, parse_qs(u.query))
+            else:
+                self.send_json({"error": "Không thấy trang."}, 404)
+        except Exception as e:
+            self.send_json({"error": str(e)}, 500)
+
+    def serve_media(self, path, query):
+        parts = path.strip("/").split("/", 2)  # media/<kind>/<name>
+        if len(parts) < 3 or parts[1] not in ("uploads", "outputs"):
+            return self.send_json({"error": "File không hợp lệ."}, 404)
+        base = UPLOADS if parts[1] == "uploads" else OUTPUTS
+        p = (base / Path(parts[2]).name).resolve()
+        if base.resolve() not in p.parents or not p.exists():
+            return self.send_json({"error": "Không thấy file."}, 404)
+        size = p.stat().st_size
+        mime = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        if p.suffix.lower() == ".mp4":
+            mime = "video/mp4"
+        elif p.suffix.lower() == ".mp3":
+            mime = "audio/mpeg"
+        download = query.get("download", ["0"])[0] == "1"
+        disp = "attachment" if download else "inline"
+        rng = self.headers.get("Range", "")
+        m = re.match(r"bytes=(\d*)-(\d*)", rng or "")
+        # Stream theo chunk 256 KB: video dài không nạp vào RAM
+        start, end, code = 0, size - 1, 200
+        if m and (m.group(1) or m.group(2)):
+            start = int(m.group(1)) if m.group(1) else max(0, size - int(m.group(2)))
+            end = int(m.group(2)) if m.group(2) and m.group(1) else size - 1
+            end = min(end, size - 1); code = 206
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers(); return
+        length = end - start + 1
+        self.send_response(code)
+        if code == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Type", mime)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Disposition",
+                         f"{disp}; filename*=UTF-8''{quote(p.name)}")
+        self.send_header("Content-Length", str(length))
+        self.end_headers()
+        with open(p, "rb") as f:
+            f.seek(start); remain = length
+            while remain > 0:
+                chunk = f.read(min(256 * 1024, remain))
+                if not chunk:
+                    break
+                self.wfile.write(chunk); remain -= len(chunk)
+
+    def do_POST(self):
+        u = urlparse(self.path); path = unquote(u.path)
+        try:
+            if path == "/login":
+                form = parse_qs(self.read_body().decode("utf-8", "ignore"))
+                pw = (form.get("password") or [""])[0]
+                if STUDIO_PASSWORD and hmac.compare_digest(pw, STUDIO_PASSWORD):
+                    self.send_response(303)
+                    secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+                    self.send_header("Set-Cookie",
+                        f"{COOKIE_NAME}={make_cookie()}; Path=/; Max-Age={COOKIE_DAYS*86400}; "
+                        f"HttpOnly; SameSite=Lax{secure}")
+                    self.send_header("Location", "/"); self.end_headers()
+                else:
+                    self.send_login("Mật khẩu chưa đúng, thử lại giúp em.")
+                return
+            if not self.authed():
+                return self.send_json({"error": "Cần đăng nhập."}, 401)
+            if path == "/api/upload":
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > MAX_UPLOAD:
+                    return self.send_json(
+                        {"error": f"File vượt giới hạn {MAX_UPLOAD // 1024 // 1024} MB."}, 413)
+                tmp = TMP / f"upload-{uuid.uuid4().hex}.bin"
+                remain = n
+                with open(tmp, "wb") as f:  # stream xuống đĩa, không giữ RAM
+                    while remain > 0:
+                        chunk = self.rfile.read(min(256 * 1024, remain))
+                        if not chunk:
+                            break
+                        f.write(chunk); remain -= len(chunk)
+                try:
+                    files = parse_multipart_file(tmp, self.headers.get("Content-Type", ""))
+                    if not files:
+                        return self.send_json({"error": "Chưa chọn file nào."}, 400)
+                    saved = []
+                    with open(tmp, "rb") as src:
+                        for name, off, length in files:
+                            dest = UPLOADS / f"{time.strftime('%H%M%S')}-{uuid.uuid4().hex[:6]}-{safe_name(name)}"
+                            src.seek(off); left = length
+                            with open(dest, "wb") as out:
+                                while left > 0:
+                                    chunk = src.read(min(256 * 1024, left))
+                                    if not chunk:
+                                        break
+                                    out.write(chunk); left -= len(chunk)
+                            saved.append(file_info(dest, "uploads"))
+                    self.send_json({"files": saved})
+                finally:
+                    tmp.unlink(missing_ok=True)
+            elif path == "/api/jobs":
+                req = json.loads(self.read_body() or b"{}")
+                if not req.get("type") or not req.get("inputs"):
+                    return self.send_json({"error": "Thiếu loại tác vụ hoặc file đầu vào."}, 400)
+                job = {"id": uuid.uuid4().hex, "type": req["type"],
+                       "inputs": req["inputs"], "params": req.get("params") or {},
+                       "status": "queued", "progress": 0, "outputs": [],
+                       "error": "", "created_at": time.time(), "_cancel": threading.Event()}
+                with queue_lock:
+                    if len(job_queue) >= MAX_QUEUE:
+                        return self.send_json(
+                            {"error": "Hàng đợi đang đầy, chờ tác vụ trước xong rồi gửi lại."}, 429)
+                    jobs[job["id"]] = job
+                    job_queue.append(job)
+                queue_event.set(); save_history()
+                self.send_json(public_job(job), 201)
+            elif path.startswith("/api/jobs/") and path.endswith("/cancel"):
+                jid = path.split("/")[-2]; j = jobs.get(jid)
+                if not j:
+                    return self.send_json({"error": "Không thấy tác vụ."}, 404)
+                j["_cancel"].set()
+                if j["status"] == "queued":
+                    j["status"] = "cancelled"
+                save_history()
+                self.send_json(public_job(j))
+            elif path == "/api/cleanup":
+                # Dọn file tạm + file quá retention/vượt trần dung lượng (cũ nhất trước)
+                result = cleanup_data()
+                self.send_json({"ok": True, "cleaned_temp": result["removed"], **result})
+            else:
+                self.send_json({"error": "Không thấy trang."}, 404)
+        except Exception as e:
+            self.send_json({"error": str(e)}, 400)
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 32
+
+def main():
+    load_history()
+    try:
+        cleanup_data()  # retention/trần dung lượng ngay khi khởi động
+    except Exception:
+        traceback.print_exc()
+    threading.Thread(target=worker, daemon=True).start()
+    port = int(os.environ.get("PORT", "8765"))
+    # Railway cấp PORT -> nghe 0.0.0.0; local không PORT -> 127.0.0.1
+    host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
+    print(f"DUY NGUYỄN – VIDEO & AUDIO STUDIO: http://{host}:{port} data={DATA}")
+    print("Demucs:", core.demucs_status()["message"])
+    print("Đăng nhập:", "bật (cookie 30 ngày)" if STUDIO_PASSWORD else "tắt (local)")
+    Server((host, port), Handler).serve_forever()
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+# Demucs CPU cho DUY NGUYỄN – VIDEO & AUDIO STUDIO (miễn phí, không API trả phí)
+# Torch CPU lấy từ index riêng của PyTorch để tránh bản CUDA rất nặng:
+#   pip install -r requirements-demucs.txt --extra-index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchaudio==2.5.1+cpu
+demucs==4.0.1

@@ -1,0 +1,10 @@
+data/uploads/*
+data/outputs/*
+data/tmp/*
+data/history.json
+tests/work/
+__pycache__/
+*.pyc
+.venv-demucs/
+tests/work-phase2/
+tests/work-demucs/

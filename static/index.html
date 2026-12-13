@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</title>
+<style>
+:root{--bg:#171310;--card:#241d18;--line:#4a3a2c;--txt:#f5ead9;--mut:#c9b299;--acc:#e8a33d;--ok:#58b368;--bad:#e05d4f}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:calc(18px + env(safe-area-inset-top)) 16px 8px}h1{font-size:20px;margin:0;letter-spacing:.5px}
+.sub{color:var(--mut);font-size:14px;margin-top:4px;line-height:1.45}
+main{max-width:960px;margin:auto;padding:12px 16px calc(48px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+label{font-size:14px;color:var(--mut);display:block;margin:10px 0 5px}
+input,select,button{font-size:17px;border-radius:12px;border:1px solid var(--line);background:#171310;color:var(--txt);padding:12px;width:100%;min-height:52px}
+button{background:var(--acc);color:#1d1408;font-weight:800;border:0;cursor:pointer;width:auto;padding:13px 20px;min-height:52px;touch-action:manipulation}
+#runBtn,#uploadBtn{width:100%;font-size:18px;min-height:58px;margin-top:10px}
+a.dl{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:12px 18px;
+ background:var(--acc);color:#1d1408!important;border-radius:12px;text-decoration:none;font-size:16px}
+button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+button.danger{background:var(--bad);color:#fff}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.file{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;background:#1d1712}
+.file b{flex:1;word-break:break-all;font-size:14px}.file small{color:var(--mut)}
+video,audio{width:100%;max-height:52vh;background:#000;border-radius:10px}
+#timeline{display:flex;gap:3px;min-height:56px;margin:10px 0;overflow:hidden;border-radius:8px}
+.clip{background:linear-gradient(180deg,#8a5a24,#5d3c17);border:1px solid var(--acc);border-radius:6px;
+ padding:8px 4px;font-size:12px;text-align:center;overflow:hidden;cursor:grab;min-width:48px;position:relative}
+.clip.sel{outline:2px solid #fff}.bar{height:14px;background:#171310;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.err{color:var(--bad);white-space:pre-wrap}.ok{color:var(--ok)}
+.file button,.file a.dl{flex:1}
+@media(max-width:640px){h1{font-size:17px}button,a.dl{width:100%}.file{flex-wrap:wrap}
+ .row>*{min-width:100%}main{padding-left:12px;padding-right:12px}}
+</style></head><body>
+<header><h1>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</h1>
+<div class="sub">Hậu kỳ video &amp; âm thanh · Preset mặc định Facebook Reels HD 1080×1920 · Đăng nhập một lần, nhớ 30 ngày trên iPhone</div>
+<div class="sub" id="health">Đang kiểm tra máy chủ…</div></header>
+<main>
+<section class="card"><h3>1. Tải file lên (nhiều file cùng lúc)</h3>
+<input type="file" id="picker" multiple accept="video/*,audio/*,image/*">
+<button id="uploadBtn">Tải file lên</button> <span id="upMsg"></span>
+<div id="files"></div></section>
+
+<section class="card"><h3>2. Thứ tự đoạn &amp; dòng thời gian</h3>
+<div class="sub">Kéo thả để đổi thứ tự (trên iPhone dùng nút ↑ ↓). Thứ tự này dùng cho ghép video/nhạc, trộn nhạc nền (video trước, nhạc sau) và chèn logo (video trước, logo sau).</div>
+<div id="timeline"></div><div id="order"></div></section>
+
+<section class="card"><h3>3. Xem trước</h3><div id="preview"><span class="sub">Chọn “Xem / Nghe” ở một file để xem video / nghe âm thanh tại đây.</span></div></section>
+
+<section class="card"><h3>4. Xử lý</h3>
+<label>Chức năng</label>
+<select id="op">
+<option value="extract_mp3">Tách MP3 từ video</option>
+<option value="extract_audio">Tách toàn bộ âm thanh (WAV)</option>
+<option value="demucs">Tách giọng nói &amp; nhạc nền bằng Demucs (AI)</option>
+<option value="mute">Xóa tiếng, giữ hình ảnh</option>
+<option value="trim">Cắt video / audio theo thời gian</option>
+<option value="merge_videos">Ghép nhiều video (chuyển cảnh chồng mờ)</option>
+<option value="merge_music">Ghép nhiều đoạn nhạc liền mạch</option>
+<option value="mix_audio">Trộn nhạc nền (âm lượng độc lập)</option>
+<option value="speed">Tăng / giảm tốc độ video</option>
+<option value="logo">Chèn logo / chữ ký</option>
+<option value="crop">Cắt khung hình 9:16 · 16:9 · 1:1 · 4:5</option>
+<option value="extract_frame">Trích xuất ảnh từ video</option>
+<option value="export">Xuất riêng video / MP3 / giọng nói / nhạc nền</option>
+</select>
+<div class="row">
+<div><label>Bắt đầu cắt (giây)</label><input id="p_start" type="number" step="0.1" value="0"></div>
+<div><label>Kết thúc cắt (giây, trống = hết)</label><input id="p_end" type="number" step="0.1"></div>
+<div><label>Chuyển cảnh chồng mờ (giây)</label><input id="p_crossfade" type="number" step="0.1" value="0.5"></div>
+</div><div class="row">
+<div><label>Âm lượng nhạc nền (0–1)</label><input id="p_music_volume" type="number" step="0.05" value="0.25"></div>
+<div><label>Âm lượng tiếng gốc (0–1,5)</label><input id="p_original_volume" type="number" step="0.05" value="1"></div>
+<div><label>Tốc độ (0,25–4x)</label><input id="p_speed" type="number" step="0.25" value="1.5"></div>
+</div><div class="row">
+<div><label>Tỉ lệ khung hình</label><select id="p_ratio"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:5</option></select></div>
+<div><label>Xuất riêng</label><select id="p_kind"><option value="video">Video Reels HD</option><option value="mp3">MP3</option><option value="audio">Âm thanh WAV</option><option value="vocals">Giọng nói (Demucs)</option><option value="music">Nhạc nền (Demucs)</option></select></div>
+<div><label>Trích ảnh tại giây</label><input id="p_at" type="number" step="0.1" value="1"></div>
+</div><div class="row">
+<div><label>Vị trí logo</label><select id="p_position"><option value="bottom-right">Dưới phải</option><option value="bottom-left">Dưới trái</option><option value="top-right">Trên phải</option><option value="top-left">Trên trái</option><option value="center">Giữa</option></select></div>
+<div><label>Kích thước logo (% chiều rộng)</label><input id="p_size_percent" type="number" value="18"></div>
+<div><label>Độ rõ logo (0–1)</label><input id="p_opacity" type="number" step="0.05" value="0.85"></div>
+</div>
+<p><button id="runBtn">Bắt đầu xử lý</button><div class="sub">Xử lý từng tác vụ một để máy không quá tải. Xong sẽ hiện nút tải lớn để lưu về iPhone (chạm giữ video rồi chọn Lưu nếu Safari hỏi).</div></p>
+<div id="jobBox"></div></section>
+
+<section class="card"><h3>5. Lịch sử dự án</h3><div id="history"></div>
+<p><button class="ghost" id="cleanBtn">Dọn file tạm</button></p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let uploads=[],outputs=[],order=[],currentJob=null,poller=null;
+const fmt=s=>{s=Math.round(s||0);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+async function api(u,o){const r=await fetch(u,o);const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
+async function loadHealth(){try{const h=await api("/api/health");
+ $("health").textContent="Máy chủ sẵn sàng · Demucs: "+(h.demucs.available?"sẵn sàng, chỉ chạy khi yêu cầu":"chưa cài trên máy này — bấm tách giọng sẽ báo rõ, không giả kết quả");
+}catch(e){$("health").textContent="Chưa kết nối được máy chủ: "+e.message}}
+async function loadFiles(){const d=await api("/api/files");uploads=d.uploads;outputs=d.outputs;
+ order=order.filter(id=>uploads.some(f=>f.id===id));
+ if(!order.length)order=uploads.map(f=>f.id);
+ renderFiles();renderOrder();loadHistory()}
+function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.height:"",p.duration?fmt(p.duration):"",
+ (f.size/1048576).toFixed(2)+" MB"].filter(Boolean).join(" · ");
+ return `<div class="file"><b>${f.name}<br><small>${meta}</small></b>
+ <button class="ghost" onclick="preview('${f.id}')">Xem / Nghe</button>
+ <a class="dl" href="${f.download_url}" download>Tải xuống / lưu về iPhone</a></div>`}
+function renderFiles(){$("files").innerHTML=
+ (uploads.length?"<h4>File đã tải lên</h4>"+uploads.map(fileRow).join(""):"<p class='sub'>Chưa có file nào.</p>")+
+ (outputs.length?"<h4>Kết quả</h4>"+outputs.map(fileRow).join(""):"")}
+function renderOrder(){const byId=Object.fromEntries(uploads.map(f=>[f.id,f]));
+ const total=order.reduce((a,id)=>a+((byId[id]?.probe?.duration)||1),0)||1;
+ $("timeline").innerHTML=order.map((id,i)=>{const f=byId[id];if(!f)return"";
+  const w=Math.max(8,((f.probe?.duration||1)/total*100));
+  return `<div class="clip" draggable="true" data-i="${i}" style="flex:0 0 ${w}%"
+   ondragstart="dragStart(event,${i})" ondragover="event.preventDefault()" ondrop="dropClip(event,${i})">
+   ${i+1}. ${f.name.slice(0,22)}<br>${fmt(f.probe?.duration)}</div>`}).join("")||"<span class='sub'>Chưa có đoạn nào.</span>";
+ $("order").innerHTML=order.map((id,i)=>{const f=byId[id];return f?`<div class="file"><b>${i+1}. ${f.name}</b>
+  <button class="ghost" onclick="move(${i},-1)">↑</button><button class="ghost" onclick="move(${i},1)">↓</button>
+  <button class="ghost" onclick="order.splice(${i},1);renderOrder()">Bỏ chọn</button></div>`:""}).join("")}
+let dragI=null;function dragStart(e,i){dragI=i}
+function dropClip(e,i){e.preventDefault();const[m]=order.splice(dragI,1);order.splice(i,0,m);renderOrder()}
+function move(i,d){const j=i+d;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];renderOrder()}
+function preview(id){const f=[...uploads,...outputs].find(x=>x.id===id);if(!f)return;
+ const ext=f.name.split(".").pop().toLowerCase();
+ if(["mp4","mov","webm","m4v"].includes(ext))
+  $("preview").innerHTML=`<video controls playsinline src="${f.url}"></video>
+   <p><a class="dl" href="${f.download_url}" download>Tải / lưu video về iPhone</a></p>`;
+ else if(["mp3","wav","m4a","aac","ogg"].includes(ext))
+  $("preview").innerHTML=`<audio controls src="${f.url}"></audio>
+   <p><a class="dl" href="${f.download_url}" download>Tải âm thanh</a></p>`;
+ else $("preview").innerHTML=`<img src="${f.url}" style="width:100%;border-radius:10px">
+   <p><a class="dl" href="${f.download_url}" download>Tải ảnh</a></p>`;
+ $("preview").scrollIntoView({behavior:"smooth"})}
+$("uploadBtn").onclick=async()=>{const fs=$("picker").files;if(!fs.length){$("upMsg").textContent="Hãy chọn file trước.";return}
+ const fd=new FormData();for(const f of fs)fd.append("files",f);
+ $("upMsg").textContent="Đang tải lên…";
+ try{const d=await api("/api/upload",{method:"POST",body:fd});
+  order.push(...d.files.map(f=>f.id));$("upMsg").textContent="Đã tải "+d.files.length+" file.";loadFiles();
+ }catch(e){$("upMsg").innerHTML="<span class='err'>"+e.message+"</span>"}};
+function params(){const v=id=>$(id).value;const num=id=>v(id)===""?null:parseFloat(v(id));
+ return{start:num("p_start")||0,end:num("p_end"),crossfade:num("p_crossfade"),
+ music_volume:num("p_music_volume"),original_volume:num("p_original_volume"),
+ speed:num("p_speed"),ratio:v("p_ratio"),kind:v("p_kind"),at:num("p_at"),
+ position:v("p_position"),size_percent:num("p_size_percent"),opacity:num("p_opacity"),preset:true}}
+$("runBtn").onclick=async()=>{if(!order.length){alert("Hãy tải file lên trước.");return}
+ try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({type:$("op").value,inputs:order,params:params()})});
+  currentJob=j.id;pollJob();
+ }catch(e){$("jobBox").innerHTML="<p class='err'>"+e.message+"</p>"}};
+async function pollJob(){clearTimeout(poller);if(!currentJob)return;
+ const j=await api("/api/jobs/"+currentJob);
+ const st={queued:"Đang chờ",running:"Đang xử lý",done:"Hoàn thành",failed:"Lỗi",cancelled:"Đã hủy"}[j.status]||j.status;
+ $("jobBox").innerHTML=`<p><b>${st}</b> · ${j.progress||0}%</p>
+  <div class="bar"><i style="width:${j.progress||0}%"></i></div>
+  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelJob()">Hủy tác vụ</button></p>`:""}
+  ${j.error?`<p class="err">${j.error}</p>`:""}
+  ${(j.outputs||[]).map(o=>`<p class="ok">Đã tạo: ${o.name}
+   <a class="dl" href="${o.download_url}" download>Tải xuống / lưu về iPhone</a>
+   <button class="ghost" onclick="preview('${o.id}')">Xem trước</button></p>`).join("")}`;
+ if(["queued","running"].includes(j.status))poller=setTimeout(pollJob,700);
+ else loadFiles()}
+async function cancelJob(){await api("/api/jobs/"+currentJob+"/cancel",{method:"POST"});pollJob()}
+async function loadHistory(){try{const d=await api("/api/history");
+ $("history").innerHTML=d.jobs.length?d.jobs.map(j=>`<div class="file"><b>${j.type} · ${j.status} · ${j.progress||0}%<br>
+  <small>${new Date(j.created_at*1000).toLocaleString("vi-VN")} ${(j.outputs||[]).map(o=>o.name).join(", ")}</small></b>
+  ${j.error?`<span class="err">${j.error.slice(0,160)}</span>`:""}</div>`).join("")
+ :"<p class='sub'>Chưa có dự án nào.</p>"}catch(e){}}
+$("cleanBtn").onclick=async()=>{const d=await api("/api/cleanup",{method:"POST"});
+ alert("Đã dọn "+d.cleaned_temp+" mục tạm. File của bạn và kết quả vẫn giữ nguyên.")};
+loadHealth();loadFiles();
+</script></body></html>

@@ -1,0 +1,194 @@
+# BÁO CÁO KIỂM THỬ — DUY NGUYỄN – VIDEO & AUDIO STUDIO
+
+Ngày kiểm thử: 13/12/2026 · Môi trường: VM local (Python 3.12.3, FFmpeg/ffprobe 8.1.2,
+4 vCPU danh nghĩa, giới hạn CPU dùng chung khoảng 1,5 core, RAM hệ thống 8 GB,
+RAM trống lúc bắt đầu thấp) · Không deploy bản chính · Không API trả phí ·
+Không tiêu credit Google Ultra.
+
+## Cách chạy test local
+
+```bash
+cd ~/workspace/duy-nguyen-studio
+python3 tests/test_studio.py
+python3 app.py   # http://127.0.0.1:8765
+```
+
+Bộ test tự tạo media thật bằng ffmpeg (video `testsrc2` chuyển động 720×1280 30fps
+kèm tiếng sine 440/660 Hz, nhạc sine, logo PNG bằng Pillow), chạy từng chức năng,
+đo đầu ra bằng ffprobe, rồi khởi động máy chủ thật để kiểm tra giao diện, tải nhiều
+file, tạo/hủy tác vụ, lịch sử, Range preview và header tải xuống.
+Số liệu thô: `tests/results.json`; file kết quả mẫu: `tests/work/`.
+
+## Kết quả từng chức năng
+
+| # | Kiểm thử | Kết quả | Bằng chứng đo được |
+|---|---|---|---|
+| 1 | 0. Media kiểm thử thật | ĐẠT | vid_a 720x1280 4.00s fps=30.0 |
+| 2 | 1. Tách MP3 từ video | ĐẠT | mp3 4.01s 320kbps |
+| 3 | 2. Tách toàn bộ âm thanh | ĐẠT | pcm_s16le 4.01s 48000Hz |
+| 4 | 3. Demucs (đường lỗi trung thực) | ĐẠT | Chưa cài demucs/torch trên VM này; pipeline báo rõ, không tạo file giả: Demucs/torch chưa cài trong máy này (torch rất nặng, RAM hiện thấp) nên chưa tách giọng bằng AI được. Pipeline |
+| 5 | 4. Xóa tiếng giữ hình | ĐẠT | video=h264 audio=False 1080x1920 |
+| 6 | 5. Cắt video/audio theo thời gian | ĐẠT | video 1.50s (mong 1.5), audio 1.00s (mong 1.0) |
+| 7 | 6+7. Ghép video + chồng mờ 0,5s | ĐẠT | 6.52s (mong ~6.5) 1080x1920 |
+| 8 | 7b. Ghép cắt thẳng (crossfade=0) | ĐẠT | 7.02s (mong ~7) |
+| 9 | 8. Ghép nhạc liền mạch | ĐẠT | 4.05s (mong ~4) mp3 |
+| 10 | 9. Âm lượng nhạc nền/tiếng gốc độc lập | ĐẠT | mean_volume nhạc nhỏ/tiếng lớn=-30.1dB, nhạc lớn/tiếng nhỏ=-33.9dB |
+| 11 | 10. Tăng tốc độ 2x | ĐẠT | 2.07s (mong ~2) |
+| 12 | 11. Chèn logo vị trí/kích thước/độ rõ | ĐẠT | 1080x1920 logo 25% opacity 0.6 bottom-right, 4.01s |
+| 13 | 12. Cắt khung 9:16/16:9/1:1/4:5 | ĐẠT | 9:16=1080x1920, 16:9=1920x1080, 1:1=1080x1080, 4:5=1080x1350 |
+| 14 | 13. Trích xuất ảnh từ video | ĐẠT | 61343 bytes 720x1280 |
+| 15 | 14. Xuất riêng video + preset Reels HD | ĐẠT | 1080x1920 h264/High yuv420p fps=30.0 tổng 12025kbps audio aac 150kbps 48000Hz moov_truoc_mdat=True |
+| 16 | 14b. Xuất riêng MP3 | ĐẠT | vid_a.mp3 |
+| 17 | 15+16. Giao diện VN + xem trước + timeline kéo thả | ĐẠT | HTML 12593 ký tự, đủ nhãn tiếng Việt/timeline/draggable; health ok=True |
+| 18 | Upload nhiều file cùng lúc | ĐẠT | đã tải ['050702-4d7e07-vid_a.mp4', '050702-7b5dc2-music.mp3'] |
+| 19 | 17+18. Tiến độ tác vụ + lịch sử lưu | ĐẠT | job extract_mp3 status=done progress=100% outputs=1 |
+| 20 | 15b. Preview Range + tải xuống iPhone | ĐẠT | Range -> 206 bytes 0-99/163348 audio/mpeg; download Content-Disposition=attachment; filename*=UTF-8''050702-4d7e07-vid_a-extract_mp3 |
+| 21 | 17b. Hủy tác vụ đang chạy | ĐẠT | job merge sau khi hủy: status=cancelled |
+| 22 | 18b. Lịch sử dự án qua API | ĐẠT | 2 tác vụ trong lịch sử, mới nhất merge_videos/cancelled |
+
+**Tổng: 22/22 kiểm thử đạt** (lượt chạy lại sau khi sửa lỗi đua ghi lịch sử; lượt đầu 17 đạt rồi lỗi tạo tác vụ HTTP, đã sửa khóa ghi lịch sử + bảo vệ worker và chạy lại toàn bộ).
+
+## Preset Facebook Reels HD — đo thật
+
+Xuất riêng video từ clip 720×1280 30fps 4,00s đo bằng ffprobe:
+1080×1920, H.264 High Profile, yuv420p, fps giữ nguyên 30,0, tổng bitrate
+12.025 kbps (mục tiêu video 12 Mbps, trần 16 Mbps), AAC 48 kHz,
+moov đứng trước mdat (Fast Start đạt), color_space bt709 ở stream video.
+AAC đã đặt `-b:a 320k` nhưng đo stream là 150 kbps với tiếng sine đơn kênh
+upmix stereo — bộ mã hóa AAC gốc không lấp đầy bitrate với tín hiệu quá đơn giản;
+đây là số đo thật, không tuyên bố đạt 320 kbps trên file mẫu này.
+MP3 tách ra đo đúng 320 kbps.
+
+## Tài nguyên đo được
+
+Tác vụ đại diện (`python3 tests/benchmark.py`): ghép 2 clip 720×1280
+(4s + 3s) crossfade 0,5s thành Reels 1080×1920 dài 6,518s, 10.006.720 byte,
+12.282 kbps — thời gian thực **21,1 giây**, CPU tiến trình con **28,0 giây**,
+RAM đỉnh tiến trình con **656,2 MB** trên VM bị giới hạn khoảng 1,5 core.
+Toàn bộ bộ test 22 mục chạy **145,0 giây**. Máy chủ rảnh chỉ là tiến trình
+Python stdlib; hàng đợi chạy 1 tác vụ/lúc, ffmpeg `-threads 2`.
+Demucs: 0 RAM/0 CPU khi không yêu cầu (chưa cài trên VM này).
+
+## Demucs — trạng thái thật
+
+Chưa cài `demucs`/`torch` trên VM này. Kiểm thử xác nhận đường lỗi trung thực:
+bấm tách giọng sẽ nhận thông báo tiếng Việt rõ ràng, không tạo file giả,
+không báo thành công giả. Pipeline (hàng đợi, giới hạn 2 luồng CPU, chỉ chạy khi
+yêu cầu, xóa trung gian, giải phóng tiến trình/RAM sau xử lý) đã sẵn trong
+`studio_core.separate_demucs` và `app.py`. Cần cài Demucs trên máy triển khai
+và nghiệm thu lại bằng file giọng/nhạc thật trước khi tuyên bố chức năng 3 đạt.
+
+## So sánh tài nguyên trước / sau (phạm vi bản local này)
+
+| Hạng mục | Trước (Director cũ / chưa rõ) | Sau (bản local này, đo được) |
+|---|---|---|
+| Thư viện máy chủ | Chưa đo trong nhiệm vụ này | Python stdlib, 0 gói trả phí, 0 credit |
+| Tác vụ đồng thời | Chưa đo | 1 tác vụ FFmpeg/Demucs/lúc, ffmpeg `-threads 2` |
+| Demucs | Chưa rõ | Chỉ chạy khi yêu cầu; hiện chưa cài nên 0 RAM cho Demucs |
+| File tạm | Chưa rõ | Tự xóa theo tác vụ + nút dọn; lịch sử tối đa 200 mục |
+| Chi phí hậu kỳ thường | Chưa rõ | 0 USD API, 0 credit Google Ultra trong kiểm thử |
+
+Bảng này chỉ so phạm vi studio local; số liệu Railway/CPU/RAM/phí Agents của
+8 dịch vụ dự kiến loại bỏ thuộc giai đoạn sao lưu/tinh gọn riêng, chưa đo ở đây.
+
+## Còn thiếu để deploy lên service Director (sau khi sếp duyệt)
+
+1. Cài + nghiệm thu Demucs thật trên máy triển khai.
+2. Xác thực dài hạn cho service công khai; retention/giới hạn volume uploads/outputs.
+3. Kiểm tra tải/lưu/phát trên iPhone thật qua đường dẫn test.
+4. Sao lưu + kiểm tra phụ thuộc 8 dịch vụ dự kiến loại bỏ trước khi tắt bất kỳ dịch vụ nào.
+5. Chưa deploy bản chính theo đúng chỉ đạo.
+
+---
+
+# PHASE 2 — 13/12/2026 (sếp duyệt bản local, yêu cầu hoàn thiện + đường dẫn test iPhone)
+
+Số liệu thô: `tests/results-phase2.json` · Script: `tests/test_phase2.py`
+(`aac|mixed|long`) · Gói deploy: `Dockerfile`, `railway.json`, `DEPLOY.md`.
+Chưa deploy Railway trong phase này (đăng nhập/sao lưu Director cũ xử lý riêng),
+không mua dịch vụ, không tiêu credit Google Ultra.
+
+## AAC 320 kbps — nhạc thật phức tạp: ĐẠT
+
+Nhạc stereo 20s tự tổng hợp phức tạp (hợp âm đổi theo nhịp + bass + kick +
+hihat noise + nhiễu nền, 48 kHz) ghép video 720×1280 rồi xuất preset Reels:
+**AAC đo 323.810 bps, 48 kHz, 2 kênh** (cả xuất Reels lẫn mã hóa AAC trực tiếp),
+video 1080×1920 H.264 High yuv420p 30fps, tổng 12.378.034 bps,
+xuất 41,21s, RAM đỉnh tiến trình con 494,6 MB. Kết luận: mức 150 kbps ở phase 1
+là do tiếng sine quá đơn giản; với nhạc thật AAC đạt quanh 320 kbps như đặt
+(`-profile:a aac_low -b:a 320k -ar 48000 -ac 2`).
+
+## Ghép nhiều video khác độ phân giải/FPS: ĐẠT
+
+720×1280@30 + 1920×1080@24 + 1080×1080@60, mỗi đoạn 4s, chồng mờ 0,5s:
+đầu ra **1080×1920, 30fps, 11,038s** (kỳ vọng 11,0s), AAC 229.858 bps
+(tiếng sine đơn giản), 16,58 MB, mã hóa 32,02s, RAM đỉnh con 890,5 MB.
+
+## Video dài 1 / 3 / 5 / 10 phút: ĐẠT ở phạm vi đo dưới đây
+
+Nguồn 360×640@15 + tiếng sine/noise; tách MP3 toàn file; cắt đoạn 6s giữa file
+xuất preset Reels đầy đủ; mã hóa lại toàn bộ thời lượng ở tải giảm 360×640
+ultrafast để kiểm tra logic thời lượng dài. File lớn đã xóa sau đo.
+
+| Dài | Nguồn | Tách MP3 toàn file | Cắt 6s Reels 1080×1920 | Mã hóa giảm toàn file | RAM đỉnh con |
+|---|---|---|---|---|---|
+| 1 phút | 60,00s · 6,46 MB | 0,93s · MP3 60,01s | 8,58s | 2,16s · 60,01s | 468,3 MB |
+| 3 phút | 180,00s · 19,36 MB | 2,49s · MP3 180,01s | 8,49s | 6,44s · 180,01s | 468,3 MB |
+| 5 phút | 300,00s · 32,26 MB | 4,13s · MP3 300,01s | 8,67s | 11,27s · 300,01s | 468,9 MB |
+| 10 phút | 600,00s · 64,50 MB | 8,08s · MP3 600,00s | 8,40s | 21,39s · 600,00s | 469,6 MB |
+
+**Ước lượng (không phải đo thật):** tốc độ mã hóa đoạn Reels đo thật khoảng
+1,4 giây xử lý/giây video ở nguồn 15fps này → xuất Reels toàn bộ video 10 phút
+ước khoảng **14 phút** và khoảng **858 MB** ở 12 Mbps. Nguồn 30fps/phức tạp hơn
+sẽ lâu hơn. Upload/download đã chuyển sang stream theo chunk để file dài
+không nạp vào RAM.
+
+## Demucs — ĐÃ tách thật trên VM này (thử lại 13/12, sau phase 2)
+
+Số liệu thô: `tests/results-demucs.json`. Phase 2 cài thất bại do
+`torchaudio` tải qua proxy timeout; lượt thử lại tải wheel trước
+(`pip download --timeout 120 --retries 10`, index CPU của PyTorch) rồi cài
+từ wheel local: **thành công** `torch==2.5.1+cpu`, `torchaudio==2.5.1+cpu`
+(wheel chỉ 1,7 MB), `demucs==4.0.1` vào `.venv-demucs` (902 MB). Import
+torch/demucs đạt, RAM đỉnh 204 MB, CUDA tắt. Model `htdemucs` tải/cache
+80,2 MB, nạp thử RAM đỉnh 456 MB, tiến trình thoát là giải phóng RAM.
+
+Tách thật qua chính `studio_core.separate_demucs` (giới hạn 1 luồng,
+segment 5s, overlap 0,1, nice 10, CPU; cấu hình mặc định app là 2 luồng/
+segment 7s):
+
+| File mix 12s stereo | Thời gian | RAM đỉnh tiến trình con | vocals mean | no_vocals mean |
+|---|---|---|---|---|
+| Nhạc sine + giọng sine thuần (mix −11,6 dB) | 65,4s | 1.582 MB | −61,7 dB | −11,7 dB |
+| Hợp âm nhạc + giọng hát tổng hợp formant (mix −13,3 dB) | 56,4s | 1.646 MB | −16,1 dB | −16,9 dB |
+
+Cả hai lượt cho đủ `vocals.mp3` + `no_vocals.mp3` 12,04s, MP3 320 kbps,
+481.698 byte/file. Lượt 1 giọng sine thuần không được model nhận là giọng
+người nên năng lượng nằm ở no_vocals; lượt 2 năng lượng tách rõ hai phía.
+Health nay báo `demucs.available=true`, `model_cached=true` (app kiểm tra
+executable + checkpoint cache mà không import torch; mô hình chỉ vào RAM
+khi bấm tách, tiến trình con riêng thoát là giải phóng RAM). Lưu ý RAM
+đỉnh suy luận ~1,6 GB: service triển khai cần đủ RAM trống tương ứng.
+Chưa thay thế nghiệm thu bằng giọng người thật trên service Director test.
+Wheel tạm ~196 MB đã dọn; giữ venv + cache model.
+
+## Giao diện iPhone + đăng nhập dài hạn + smoke HTTP: ĐẠT
+
+Nút/ô nhập tối thiểu 52px, nút tải lên/xử lý 58px, link tải là nút lớn
+“Tải xuống / lưu về iPhone”, safe-area iPhone, responsive 640px.
+`STUDIO_PASSWORD` bật đăng nhập cookie ký HMAC nhớ 30 ngày; smoke thật:
+health 200 (không cần đăng nhập, nhẹ), API chưa đăng nhập 401, login 303 +
+cookie, trang chính 200, upload multipart stream 200, job tách MP3 done 100%
+(MP3 320.000 bps), tải Range 206 `bytes 0-99/82605` attachment `audio/mpeg`,
+cleanup 200 (retention 14 ngày, trần dữ liệu 4.096 MB).
+Chưa kiểm tra trên iPhone thật — cần đường dẫn test sau deploy để sếp chạm thử.
+
+## Gói deploy service Director hiện có
+
+`Dockerfile` (python:3.12-slim + ffmpeg + Demucs CPU, `DATA_DIR=/data`,
+nghe `0.0.0.0:$PORT`, healthcheck `/api/health`), `railway.json`
+(Dockerfile builder, healthcheck, restart ON_FAILURE tối đa 3),
+`.dockerignore`, `requirements-demucs.txt`, `DEPLOY.md` gồm sao lưu
+Director cũ bắt buộc trước deploy, tên biến môi trường, các bước test iPhone
+và rollback. App hỗ trợ `DATA_DIR=/data`, retention/trần dung lượng tự dọn,
+hàng đợi tối đa 20, chạy 1 tác vụ/lúc.

@@ -1,0 +1,169 @@
+{
+ "phase": 2,
+ "date": "2026-12-13 05:13 UTC",
+ "aac": {
+  "source": "nhạc stereo phức tạp 20s: hợp âm+bass+kick+hihat+noise, 48kHz",
+  "reels_export_s": 41.21,
+  "child_peak_rss_mb": 494.6,
+  "video": {
+   "width": 1080,
+   "height": 1920,
+   "fps": 30.0,
+   "profile": "High",
+   "pix_fmt": "yuv420p"
+  },
+  "aac_bit_rate_bps": 323810,
+  "aac_sample_rate": 48000,
+  "aac_channels": 2,
+  "aac_direct_bit_rate_bps": 323810,
+  "total_bit_rate_bps": 12378034,
+  "pass_aac_near_320k": true
+ },
+ "mixed_merge": {
+  "inputs": [
+   "720x1280@30fps 4s",
+   "1920x1080@24fps 4s",
+   "1080x1080@60fps 4s"
+  ],
+  "crossfade_s": 0.5,
+  "expected_duration_s": 11.0,
+  "duration_s": 11.038,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30.0,
+  "audio_codec": "aac",
+  "aac_bit_rate_bps": 229858,
+  "encode_s": 32.02,
+  "child_peak_rss_mb": 890.5,
+  "size_mb": 16.58,
+  "pass": true
+ },
+ "long_videos": [
+  {
+   "minutes": 1,
+   "source_duration_s": 60.0,
+   "source_size_mb": 6.46,
+   "generate_s": 2.09,
+   "extract_mp3_full_s": 0.93,
+   "mp3_duration_s": 60.01,
+   "mp3_size_mb": 2.29,
+   "trim_mid_6s_reels_encode_s": 8.58,
+   "trim_seg": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 15.0
+   },
+   "trim_seg_duration_s": 6.0,
+   "full_reduced_encode_s": 2.16,
+   "full_reduced_duration_s": 60.01,
+   "full_reduced_size_mb": 6.25,
+   "child_peak_rss_mb": 468.3,
+   "pass": true
+  },
+  {
+   "minutes": 3,
+   "source_duration_s": 180.0,
+   "source_size_mb": 19.36,
+   "generate_s": 5.99,
+   "extract_mp3_full_s": 2.49,
+   "mp3_duration_s": 180.01,
+   "mp3_size_mb": 6.87,
+   "trim_mid_6s_reels_encode_s": 8.49,
+   "trim_seg": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 15.0
+   },
+   "trim_seg_duration_s": 6.0,
+   "full_reduced_encode_s": 6.44,
+   "full_reduced_duration_s": 180.01,
+   "full_reduced_size_mb": 18.77,
+   "child_peak_rss_mb": 468.3,
+   "pass": true
+  },
+  {
+   "minutes": 5,
+   "source_duration_s": 300.0,
+   "source_size_mb": 32.26,
+   "generate_s": 10.4,
+   "extract_mp3_full_s": 4.13,
+   "mp3_duration_s": 300.01,
+   "mp3_size_mb": 11.45,
+   "trim_mid_6s_reels_encode_s": 8.67,
+   "trim_seg": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 15.0
+   },
+   "trim_seg_duration_s": 6.0,
+   "full_reduced_encode_s": 11.27,
+   "full_reduced_duration_s": 300.01,
+   "full_reduced_size_mb": 31.31,
+   "child_peak_rss_mb": 468.9,
+   "pass": true
+  },
+  {
+   "minutes": 10,
+   "source_duration_s": 600.0,
+   "source_size_mb": 64.5,
+   "generate_s": 19.86,
+   "extract_mp3_full_s": 8.08,
+   "mp3_duration_s": 600.0,
+   "mp3_size_mb": 22.89,
+   "trim_mid_6s_reels_encode_s": 8.4,
+   "trim_seg": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 15.0
+   },
+   "trim_seg_duration_s": 6.0,
+   "full_reduced_encode_s": 21.39,
+   "full_reduced_duration_s": 600.0,
+   "full_reduced_size_mb": 62.62,
+   "child_peak_rss_mb": 469.6,
+   "pass": true
+  }
+ ],
+ "long_videos_estimate": {
+  "note": "ƯỚC LƯỢNG (không phải đo thật): suy từ tốc độ mã hóa đoạn 6s Reels đo thật ở trên",
+  "reels_encode_s_per_video_s": 1.4,
+  "est_10min_full_reels_encode_min": 14.0,
+  "est_10min_reels_size_mb_at_12mbps": 858
+ },
+ "demucs": {
+  "real_separation_on_this_vm": false,
+  "status": "CHƯA tách thật trên VM này; không giả lập kết quả",
+  "evidence": "pip install torch==2.5.1+cpu tải xong wheel 174,6 MB, sau đó torchaudio==2.5.1+cpu tải qua proxy bị ReadTimeout/ProxyError (max retries), pip EXIT=1, .venv-demucs còn 15 MB khung venv, không có demucs executable; đồng thời phê duyệt cài đặt hết hạn chờ nên không tự thử lại khi chưa được duyệt lại",
+  "ram_available_mb_during": "310-750 MB khả dụng trên tổng 7.997 MB (máy đang chia sẻ với tác vụ khác); torch+htdemucs suy luận CPU thường cần >1 GB nên rủi ro OOM tác vụ khác",
+  "disk_available": "149 GB",
+  "deploy_ready": "Dockerfile cài torch CPU + demucs==4.0.1 vào .venv-demucs, nạp sẵn htdemucs vào image; mô hình chỉ vào RAM khi bấm tách, subprocess riêng nice 10, 2 luồng, segment 7s, overlap 0.1, không CUDA, thoát là giải phóng RAM",
+  "next_step": "Được duyệt lại thì chạy lại pip install -r requirements-demucs.txt trong .venv-demucs rồi tách thử file mix; hoặc nghiệm thu Demucs thật ngay trên service Director test sau deploy"
+ },
+ "ui": {
+  "buttons_min_height_px": 52,
+  "run_upload_min_height_px": 58,
+  "min_height_52_occurrences": 3,
+  "download_save_iphone_labels": 3,
+  "safe_area": false,
+  "viewport_fit_cover": true,
+  "login_remember": true,
+  "responsive_640": true
+ },
+ "smoke_auth_http": {
+  "health": "200 ok, auth_required=true, demucs.available=false (trung thực)",
+  "unauth_api": 401,
+  "login": "303 + cookie duy_nguyen_studio",
+  "auth_home": "200 đúng tiêu đề",
+  "upload_multipart_stream": "200, wav 384.078 byte",
+  "job_extract_mp3": "done 100%, mp3 320.000 bps",
+  "range_download": "206 bytes 0-99/82605, attachment, audio/mpeg",
+  "cleanup": "200 retention 14 ngày, trần 4096 MB"
+ },
+ "deploy_package": [
+  "Dockerfile",
+  "railway.json",
+  ".dockerignore",
+  "requirements-demucs.txt",
+  "DEPLOY.md"
+ ]
+}

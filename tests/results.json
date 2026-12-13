@@ -1,0 +1,112 @@
+[
+ {
+  "function": "0. Media kiểm thử thật",
+  "pass": true,
+  "evidence": "vid_a 720x1280 4.00s fps=30.0"
+ },
+ {
+  "function": "1. Tách MP3 từ video",
+  "pass": true,
+  "evidence": "mp3 4.01s 320kbps"
+ },
+ {
+  "function": "2. Tách toàn bộ âm thanh",
+  "pass": true,
+  "evidence": "pcm_s16le 4.01s 48000Hz"
+ },
+ {
+  "function": "3. Demucs (đường lỗi trung thực)",
+  "pass": true,
+  "evidence": "Chưa cài demucs/torch trên VM này; pipeline báo rõ, không tạo file giả: Demucs/torch chưa cài trong máy này (torch rất nặng, RAM hiện thấp) nên chưa tách giọng bằng AI được. Pipeline"
+ },
+ {
+  "function": "4. Xóa tiếng giữ hình",
+  "pass": true,
+  "evidence": "video=h264 audio=False 1080x1920"
+ },
+ {
+  "function": "5. Cắt video/audio theo thời gian",
+  "pass": true,
+  "evidence": "video 1.50s (mong 1.5), audio 1.00s (mong 1.0)"
+ },
+ {
+  "function": "6+7. Ghép video + chồng mờ 0,5s",
+  "pass": true,
+  "evidence": "6.52s (mong ~6.5) 1080x1920"
+ },
+ {
+  "function": "7b. Ghép cắt thẳng (crossfade=0)",
+  "pass": true,
+  "evidence": "7.02s (mong ~7)"
+ },
+ {
+  "function": "8. Ghép nhạc liền mạch",
+  "pass": true,
+  "evidence": "4.05s (mong ~4) mp3"
+ },
+ {
+  "function": "9. Âm lượng nhạc nền/tiếng gốc độc lập",
+  "pass": true,
+  "evidence": "mean_volume nhạc nhỏ/tiếng lớn=-30.1dB, nhạc lớn/tiếng nhỏ=-33.9dB"
+ },
+ {
+  "function": "10. Tăng tốc độ 2x",
+  "pass": true,
+  "evidence": "2.07s (mong ~2)"
+ },
+ {
+  "function": "11. Chèn logo vị trí/kích thước/độ rõ",
+  "pass": true,
+  "evidence": "1080x1920 logo 25% opacity 0.6 bottom-right, 4.01s"
+ },
+ {
+  "function": "12. Cắt khung 9:16/16:9/1:1/4:5",
+  "pass": true,
+  "evidence": "9:16=1080x1920, 16:9=1920x1080, 1:1=1080x1080, 4:5=1080x1350"
+ },
+ {
+  "function": "13. Trích xuất ảnh từ video",
+  "pass": true,
+  "evidence": "61343 bytes 720x1280"
+ },
+ {
+  "function": "14. Xuất riêng video + preset Reels HD",
+  "pass": true,
+  "evidence": "1080x1920 h264/High yuv420p fps=30.0 tổng 12025kbps audio aac 150kbps 48000Hz moov_truoc_mdat=True"
+ },
+ {
+  "function": "14b. Xuất riêng MP3",
+  "pass": true,
+  "evidence": "vid_a.mp3"
+ },
+ {
+  "function": "15+16. Giao diện VN + xem trước + timeline kéo thả",
+  "pass": true,
+  "evidence": "HTML 12593 ký tự, đủ nhãn tiếng Việt/timeline/draggable; health ok=True"
+ },
+ {
+  "function": "Upload nhiều file cùng lúc",
+  "pass": true,
+  "evidence": "đã tải ['050702-4d7e07-vid_a.mp4', '050702-7b5dc2-music.mp3']"
+ },
+ {
+  "function": "17+18. Tiến độ tác vụ + lịch sử lưu",
+  "pass": true,
+  "evidence": "job extract_mp3 status=done progress=100% outputs=1"
+ },
+ {
+  "function": "15b. Preview Range + tải xuống iPhone",
+  "pass": true,
+  "evidence": "Range -> 206 bytes 0-99/163348 audio/mpeg; download Content-Disposition=attachment; filename*=UTF-8''050702-4d7e07-vid_a-extract_mp3"
+ },
+ {
+  "function": "17b. Hủy tác vụ đang chạy",
+  "pass": true,
+  "evidence": "job merge sau khi hủy: status=cancelled"
+ },
+ {
+  "function": "18b. Lịch sử dự án qua API",
+  "pass": true,
+  "evidence": "2 tác vụ trong lịch sử, mới nhất merge_videos/cancelled"
+ }
+]
