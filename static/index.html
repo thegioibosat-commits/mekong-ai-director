@@ -17,6 +17,8 @@ input,select,button{min-width:0;max-width:100%;font-size:17px;border-radius:14px
 button{background:linear-gradient(180deg,var(--acc2),var(--acc));color:#241505;font-weight:800;border:0;cursor:pointer;width:auto;padding:13px 20px;min-height:52px;touch-action:manipulation}
 button:active{filter:brightness(.95)}
 #runBtn,#uploadBtn{width:100%;font-size:18px;min-height:58px;margin-top:10px}
+a.dl.secondary{background:var(--blue);color:#fff!important}
+.warn{color:#9a5b00;font-weight:700;overflow-wrap:anywhere}
 a.dl{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:12px 18px;background:linear-gradient(180deg,var(--acc2),var(--acc));color:#241505!important;border-radius:14px;text-decoration:none;font-size:16px;font-weight:800}
 button.ghost{background:var(--blue);color:#fff;border:0}
 button.danger{background:var(--bad);color:#fff}
@@ -51,7 +53,7 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 
 
 <section class="card" id="sec-download"><h3>1b. Tải video từ link (Facebook · TikTok · YouTube · Instagram · MP4)</h3>
-<div class="sub">Chỉ tải video <b>công khai</b> bạn có quyền lưu. Video riêng tư, cần đăng nhập hoặc có bảo vệ bản quyền sẽ báo rõ, không vượt qua. Ưu tiên bản gốc, không nén lại không cần thiết.</div>
+<div class="sub">Chỉ tải video <b>công khai</b> bạn có quyền lưu. Video riêng tư, cần đăng nhập hoặc có bảo vệ bản quyền sẽ báo rõ, không vượt qua. Giữ bản gốc; nếu bản gốc là AV1/HEVC khiến iPhone không phát/lưu được, tool tự tạo thêm bản iPhone H.264 để lưu vào Ảnh.</div>
 <label>Link video</label>
 <input id="dl_url" type="url" inputmode="url" placeholder="Dán link Facebook Reels / TikTok / YouTube Shorts / Instagram / MP4…">
 <button id="dlProbeBtn" style="width:100%;min-height:58px;margin-top:10px">Kiểm tra video</button>
@@ -139,9 +141,13 @@ async function loadFiles(){const d=await api("/api/files");uploads=d.uploads;out
  renderFiles();renderOrder();loadHistory()}
 function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.height:"",p.duration?fmt(p.duration):"",
  (f.size/1048576).toFixed(2)+" MB"].filter(Boolean).join(" · ");
- return `<div class="file"><b>${f.name}<br><small>${meta}</small></b>
- <button class="ghost" onclick="preview('${f.id}')">Xem / Nghe</button>
- <a class="dl" href="${f.download_url}" download>Tải xuống / lưu về iPhone</a></div>`}
+ const isVid=!!p.has_video, orig=f.variant==="original";
+ const dlBtn=orig?`<a class="dl secondary" href="${f.download_url}" download>Bản gốc</a>`
+  :`<a class="dl" href="${f.download_url}" download>${isVid?"Tải xuống / lưu về iPhone (H.264)":"Tải xuống / lưu về iPhone"}</a>`;
+ const conv=f.needs_iphone?`<button onclick="convertIphone('${f.id}')">Chuyển bản iPhone (H.264)</button>`:"";
+ const note=f.needs_iphone?`<br><small class="warn">Bản này (${p.video_codec||""}) iPhone có thể không phát/lưu — bấm Chuyển bản iPhone.</small>`:"";
+ return `<div class="file"><b>${f.name}<br><small>${meta}</small>${note}</b>
+ <button class="ghost" onclick="preview('${f.id}')">Xem / Nghe</button>${conv}${dlBtn}</div>`}
 function renderFiles(){$("files").innerHTML=
  (uploads.length?"<h4>File đã tải lên</h4>"+uploads.map(fileRow).join(""):"<p class='sub'>Chưa có file nào.</p>")+
  (outputs.length?"<h4>Kết quả</h4>"+outputs.map(fileRow).join(""):"")}
@@ -160,9 +166,14 @@ function dropClip(e,i){e.preventDefault();const[m]=order.splice(dragI,1);order.s
 function move(i,d){const j=i+d;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];renderOrder()}
 function preview(id){const f=[...uploads,...outputs].find(x=>x.id===id);if(!f)return;
  const ext=f.name.split(".").pop().toLowerCase();
- if(["mp4","mov","webm","m4v"].includes(ext))
-  $("preview").innerHTML=`<video controls playsinline src="${f.url}"></video>
-   <p><a class="dl" href="${f.download_url}" download>Tải / lưu video về iPhone</a></p>`;
+ if(["mp4","mov","webm","m4v","mkv"].includes(ext)){
+  if(f.needs_iphone)
+   $("preview").innerHTML=`<p class="warn">Video gốc (${f.probe?.video_codec||""}) iPhone không phát trực tiếp được nên màn hình sẽ đen. Bấm nút dưới để tạo bản iPhone H.264, xong xem và lưu vào Ảnh bình thường.</p>
+    <p><button onclick="convertIphone('${f.id}')">Chuyển bản iPhone (H.264)</button>
+    <a class="dl secondary" href="${f.download_url}" download>Bản gốc</a></p>`;
+  else
+   $("preview").innerHTML=`<video controls playsinline preload="metadata" src="${f.url}"></video>
+   <p><a class="dl" href="${f.download_url}" download>Tải xuống / lưu về iPhone (H.264)</a></p>`;}
  else if(["mp3","wav","m4a","aac","ogg"].includes(ext))
   $("preview").innerHTML=`<audio controls src="${f.url}"></audio>
    <p><a class="dl" href="${f.download_url}" download>Tải âm thanh</a></p>`;
@@ -188,20 +199,21 @@ $("runBtn").onclick=async()=>{if(!order.length){alert("Hãy tải file lên trư
 async function pollJob(){clearTimeout(poller);if(!currentJob)return;
  const j=await api("/api/jobs/"+currentJob);
  const st={queued:"Đang chờ",running:"Đang xử lý",done:"Hoàn thành",failed:"Lỗi",cancelled:"Đã hủy"}[j.status]||j.status;
- $("jobBox").innerHTML=`<p><b>${st}</b> · ${j.progress||0}%</p>
+ $("jobBox").innerHTML=`<p><b>${j.stage||st}</b> · ${j.progress||0}%</p>
   <div class="bar"><i style="width:${j.progress||0}%"></i></div>
   ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelJob()">Hủy tác vụ</button></p>`:""}
   ${j.error?`<p class="err">${j.error}</p>`:""}
-  ${(j.outputs||[]).map(o=>`<p class="ok">Đã tạo: ${o.name}
-   <a class="dl" href="${o.download_url}" download>Tải xuống / lưu về iPhone</a>
-   <button class="ghost" onclick="preview('${o.id}')">Xem trước</button></p>`).join("")}`;
+  ${j.warning?`<p class="warn">${j.warning}</p>`:""}
+  ${(j.outputs||[]).map(o=>`<p class="ok">Đã tạo: ${o.name}</p>
+   <p>${outButtons(o)} <button class="ghost" onclick="preview('${o.id}')">Xem trước</button></p>`).join("")}`;
  if(["queued","running"].includes(j.status))poller=setTimeout(pollJob,700);
  else loadFiles()}
 async function cancelJob(){await api("/api/jobs/"+currentJob+"/cancel",{method:"POST"});pollJob()}
 async function loadHistory(){try{const d=await api("/api/history");
  $("history").innerHTML=d.jobs.length?d.jobs.map(j=>`<div class="file"><b>${j.type} · ${j.status} · ${j.progress||0}%<br>
   <small>${new Date(j.created_at*1000).toLocaleString("vi-VN")} ${(j.outputs||[]).map(o=>o.name).join(", ")}</small></b>
-  ${j.error?`<span class="err">${j.error.slice(0,160)}</span>`:""}</div>`).join("")
+  ${j.error?`<span class="err">${j.error.slice(0,160)}</span>`:""}
+  ${(j.outputs||[]).map(o=>o.download_url?outButtons(o)+(o.needs_iphone&&o.variant!=="iphone"?` <button onclick="convertIphone('${o.id}')">Chuyển bản iPhone (H.264)</button>`:""):"").join(" ")}</div>`).join("")
  :"<p class='sub'>Chưa có dự án nào.</p>"}catch(e){}}
 $("cleanBtn").onclick=async()=>{const d=await api("/api/cleanup",{method:"POST"});
  alert("Đã dọn "+d.cleaned_temp+" mục tạm. File của bạn và kết quả vẫn giữ nguyên.")};
@@ -227,18 +239,19 @@ $("dlBtn").onclick=async()=>{const url=$("dl_url").value.trim();
 async function pollDl(){clearTimeout(dlPoller);if(!dlJob)return;
  const j=await api("/api/jobs/"+dlJob);
  const st={queued:"Đang chờ tải",running:"Đang tải",done:"Đã tải xong",failed:"Lỗi",cancelled:"Đã hủy"}[j.status]||j.status;
- $("dlBox").innerHTML=`<p><b>${st}</b> · ${j.progress||0}%</p>
+ $("dlBox").innerHTML=`<p><b>${j.stage||st}</b> · ${j.progress||0}%</p>
   <div class="bar"><i style="width:${j.progress||0}%"></i></div>
   ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelDl()">Hủy tải</button></p>`:""}
   ${j.error?`<p class="err">${esc(j.error)}</p>`:""}
-  ${(j.outputs||[]).map(o=>`<p class="ok">Đã tải: ${esc(o.name)}</p>
-   <p><a class="dl" href="${o.download_url}" download>Tải xuống / lưu về iPhone</a>
+  ${j.warning?`<p class="warn">${esc(j.warning)}</p>`:""}
+  ${(j.outputs||[]).map(o=>`<p class="ok">Đã tải: ${esc(o.name)}${o.variant==="iphone"?" (bản iPhone H.264)":o.variant==="original"?" (bản gốc)":""}</p>
+   <p>${outButtons(o)}
    <button class="ghost" onclick="preview('${o.id}')">Xem trước</button></p>
-   <p><button onclick="handoff('${o.id}','trim')">Đưa vào cắt</button>
+   ${o.variant==="original"?"":`<p><button onclick="handoff('${o.id}','trim')">Đưa vào cắt</button>
    <button onclick="handoff('${o.id}','merge_videos')">Đưa vào ghép</button>
    <button onclick="handoff('${o.id}','extract_mp3')">Tách MP3</button>
    <button onclick="handoff('${o.id}','mix_audio')">Thêm nhạc nền</button>
-   <button class="ghost" onclick="analyzeHook()">Phân tích nội dung đối thủ bằng AI</button></p>`).join("")}`;
+   <button class="ghost" onclick="analyzeHook()">Phân tích nội dung đối thủ bằng AI</button></p>`}`).join("")}`;
  if(["queued","running"].includes(j.status))dlPoller=setTimeout(pollDl,700);
  else loadFiles()}
 async function cancelDl(){await api("/api/jobs/"+dlJob+"/cancel",{method:"POST"});pollDl()}
@@ -257,5 +270,13 @@ function aiContinue(){lastFrame();
  alert("Nối cảnh AI: sau khi trích khung hình cuối, tải ảnh đó về và dùng làm khung hình đầu (start frame) trong Google Flow / Mekong để tạo cảnh tiếp nối. Tool không tự tạo AI và không tiêu credit.")}
 document.querySelectorAll("nav.bottomnav a").forEach(a=>a.addEventListener("click",()=>{
  document.querySelectorAll("nav.bottomnav a").forEach(x=>x.classList.remove("active"));a.classList.add("active")}));
+function outButtons(o){const orig=o.variant==="original";
+ return orig?`<a class="dl secondary" href="${o.download_url}" download>Bản gốc</a>`
+ :`<a class="dl" href="${o.download_url}" download>${o.probe?.has_video?"Tải xuống / lưu về iPhone (H.264)":"Tải xuống / lưu về iPhone"}</a>`}
+async function convertIphone(id){try{const j=await api("/api/jobs",{method:"POST",
+ headers:{"Content-Type":"application/json"},
+ body:JSON.stringify({type:"iphone_convert",inputs:[id],params:{}})});
+ currentJob=j.id;$("sec-process").scrollIntoView({behavior:"smooth"});pollJob();
+ }catch(e){alert(e.message)}}
 loadHealth();loadFiles();
 </script></body></html>

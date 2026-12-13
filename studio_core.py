@@ -42,8 +42,10 @@ def probe(path):
             info.update(width=st["width"], height=st["height"], fps=st["fps"],
                         video_codec=st["codec"], pix_fmt=st["pix_fmt"], profile=st["profile"])
         if s.get("codec_type") == "audio":
-            st.update(sample_rate=int(s.get("sample_rate") or 0), channels=s.get("channels"))
-            info.update(audio_codec=st["codec"], sample_rate=st["sample_rate"],
+            st.update(sample_rate=int(s.get("sample_rate") or 0), channels=s.get("channels"),
+                      profile=s.get("profile"))
+            info.update(audio_codec=st["codec"], audio_profile=st["profile"],
+                        sample_rate=st["sample_rate"],
                         channels=st["channels"], audio_bit_rate=st["bit_rate"])
         info["streams"].append(st)
     info["has_video"] = any(s["type"] == "video" for s in info["streams"])
@@ -110,6 +112,67 @@ def run_ffmpeg(args, duration=0, progress_cb=None, cancel_event=None):
 def _dur(path):
     try: return probe(path)["duration"]
     except Exception: return 0
+
+def iphone_compatible(info):
+    """iPhone Photos/Safari phát/lưu ổn định: MP4/MOV + H.264 (Baseline/
+    Main/High, yuv420p) + AAC-LC (hoặc không tiếng). AV1/HEVC/VP9,
+    HE-AAC, MKV/WEBM... đều cần chuyển bản iPhone."""
+    if not info or not info.get("has_video"):
+        return False
+    if Path(info.get("name", "")).suffix.lower() not in (".mp4", ".mov", ".m4v"):
+        return False
+    if info.get("video_codec") != "h264":
+        return False
+    if (info.get("pix_fmt") or "") not in ("yuv420p", "yuvj420p"):
+        return False
+    if (info.get("profile") or "") not in ("Baseline", "Constrained Baseline",
+                                           "Main", "High", ""):
+        return False
+    if info.get("has_audio"):
+        if info.get("audio_codec") != "aac":
+            return False
+        if (info.get("audio_profile") or "") not in ("LC", ""):
+            return False
+    return True
+
+def needs_iphone_version(path):
+    try:
+        info = probe(path)
+    except Exception:
+        return False, {}
+    return (bool(info.get("has_video")) and not iphone_compatible(info)), info
+
+def convert_iphone(src, dst, progress_cb=None, cancel_event=None):
+    """Chuyển video sang bản iPhone: H.264 High yuv420p, giữ độ phân giải
+    (trần 1080x1920), giữ fps gốc, CRF 19 preset fast, AAC-LC 256k 48kHz,
+    Fast Start (moov đầu file). Ghi file tạm rồi đổi tên nguyên tử; hủy/lỗi
+    thì xóa file dở, không để lại rác."""
+    info = probe(src)
+    dst = Path(dst)
+    tmp = dst.with_name(dst.stem + ".part.mp4")
+    vf = ("scale='min(1080,iw)':'min(1920,ih)':"
+          "force_original_aspect_ratio=decrease:force_divisible_by=2,"
+          "setsar=1,format=yuv420p")
+    args = ["-i", src, "-map", "0:v:0"]
+    if info.get("has_audio"):
+        args += ["-map", "0:a:0"]
+    args += ["-vf", vf, "-c:v", "libx264", "-profile:v", "high",
+             "-pix_fmt", "yuv420p", "-crf", "19", "-preset", "fast",
+             "-color_primaries", "bt709", "-color_trc", "bt709",
+             "-colorspace", "bt709", "-threads", THREADS]
+    if info.get("has_audio"):
+        args += ["-c:a", "aac", "-profile:a", "aac_low", "-b:a", "256k",
+                 "-ar", "48000", "-ac", "2"]
+    else:
+        args += ["-an"]
+    args += ["-movflags", "+faststart", str(tmp)]
+    try:
+        run_ffmpeg(args, info["duration"], progress_cb, cancel_event)
+        tmp.replace(dst)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return [str(dst)]
 
 # 1. Tách MP3 từ video
 def extract_mp3(src, dst, progress_cb=None, cancel_event=None, bitrate="320k"):

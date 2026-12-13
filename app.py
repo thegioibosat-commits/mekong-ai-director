@@ -128,7 +128,43 @@ def file_info(path, kind):
         info["probe"] = core.probe(p)
     except Exception as e:
         info["probe"] = {"error": str(e)[:200]}
+    pr = info["probe"]
+    info["iphone_compatible"] = core.iphone_compatible(pr)
+    info["needs_iphone"] = bool(pr.get("has_video")) and not info["iphone_compatible"]
     return info
+
+def ensure_iphone_outputs(job, outs, prog):
+    """Sau mỗi tác vụ: video nào iPhone không phát/lưu được (AV1/HEVC/VP9,
+    HE-AAC...) thì tự tạo thêm bản iPhone H.264 làm bản chính, giữ bản gốc
+    làm bản phụ. Đã H.264+AAC-LC thì không nén lại. Hủy vẫn hủy thật; lỗi
+    chuyển đổi thì giữ bản gốc và báo cảnh báo rõ, không giả thành công."""
+    result = []
+    for o in outs:
+        need, _info = core.needs_iphone_version(o)
+        if not need:
+            fi = file_info(o, "outputs")
+            fi["variant"] = "iphone" if fi["probe"].get("has_video") else "file"
+            result.append(fi); continue
+        src = Path(o)
+        dst = OUTPUTS / (src.stem + "-iphone.mp4")
+        if dst.resolve() == src.resolve():
+            dst = OUTPUTS / (src.stem + "-iphone-h264.mp4")
+        job["stage"] = "Đang chuyển sang bản iPhone…"; save_history()
+        try:
+            core.convert_iphone(str(src), str(dst), prog, job["_cancel"])
+        except core.JobCancelled:
+            raise
+        except Exception as e:
+            job["warning"] = ("Chưa chuyển được bản iPhone (" + str(e)[-300:] +
+                              "). Bản gốc vẫn tải được, nhưng iPhone có thể không phát/lưu.")
+            fi = file_info(o, "outputs"); fi["variant"] = "original"
+            result.append(fi); continue
+        fi = file_info(dst, "outputs"); fi["variant"] = "iphone"
+        result.append(fi)
+        fo = file_info(o, "outputs"); fo["variant"] = "original"
+        result.append(fo)
+    job["stage"] = ""
+    return result
 
 def resolve_input(fid):
     kind, _, name = str(fid).partition("/")
@@ -149,12 +185,14 @@ def run_job(job):
         if job["type"] == "download":
             params = job.get("params") or {}
             meta = dl.probe_url(params.get("url", ""))
-            job["source"] = meta; save_history()
+            job["source"] = meta; job["stage"] = "Đang tải video…"; save_history()
+            # Tải chiếm 0-75%, chuyển bản iPhone (nếu cần) 75-99%
             outs = dl.download_url(params.get("url", ""), OUTPUTS,
                                    params.get("quality", "original"),
-                                   prog, cancel, meta=meta)
-            job["outputs"] = [file_info(o, "outputs") for o in outs]
-            job["status"] = "done"; job["progress"] = 100
+                                   lambda p: prog(int(p * 0.75)), cancel, meta=meta)
+            job["outputs"] = ensure_iphone_outputs(
+                job, outs, lambda p: prog(75 + int(p * 0.24)))
+            job["status"] = "done"; job["progress"] = 100; job["stage"] = ""
             return
         inputs = [resolve_input(i) for i in job["inputs"]]
         params = job.get("params") or {}
@@ -162,7 +200,20 @@ def run_job(job):
         stem = Path(inputs[0]).stem if inputs else "output"
         out = lambda suffix: str(OUTPUTS / f"{stem}-{job['type']}-{stamp}-{job['id'][:6]}{suffix}")
         t = job["type"]
-        if t == "extract_mp3":
+        if t == "iphone_convert":
+            job["stage"] = "Đang chuyển sang bản iPhone…"; save_history()
+            need, _info = core.needs_iphone_version(inputs[0])
+            if need:
+                outs = core.convert_iphone(inputs[0], out("-iphone.mp4"), prog, cancel)
+            else:
+                # Đã hợp iPhone: chỉ sao chép, không nén lại
+                dest = out("-iphone.mp4"); shutil.copy2(inputs[0], dest)
+                outs = [dest]; prog(100)
+            job["outputs"] = [dict(file_info(o, "outputs"), variant="iphone")
+                              for o in outs]
+            job["status"] = "done"; job["progress"] = 100; job["stage"] = ""
+            return
+        elif t == "extract_mp3":
             outs = core.extract_mp3(inputs[0], out(".mp3"), prog, cancel)
         elif t == "extract_audio":
             outs = core.extract_audio(inputs[0], out(".wav"), prog, cancel)
@@ -217,8 +268,8 @@ def run_job(job):
             outs = core.export_separate(inputs[0], OUTPUTS, params.get("kind", "video"), prog, cancel)
         else:
             raise ValueError(f"Loại tác vụ không hỗ trợ: {t}")
-        job["outputs"] = [file_info(o, "outputs") for o in outs]
-        job["status"] = "done"; job["progress"] = 100
+        job["outputs"] = ensure_iphone_outputs(job, outs, prog)
+        job["status"] = "done"; job["progress"] = 100; job["stage"] = ""
     except core.JobCancelled as e:
         job["status"] = "cancelled"; job["error"] = str(e)
     except (core.DemucsUnavailable, dl.DownloadError) as e:

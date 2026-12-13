@@ -258,3 +258,9 @@ Bước còn lại: sếp đăng nhập Railway → kiểm tra service Director
 → kích hoạt deploy commit `88d79d47…` nếu cần → nghiệm thu iPhone,
 xuất Reels 10 phút thật, Demucs giọng thật trên service test.
 Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chính thức.
+
+## Bản iPhone H.264 tự động (2026-12-13)
+- Nguyên nhân không lưu/phát được trên iPhone: Reel Facebook bản gốc AV1 Main 720x1280 + HE-AAC.
+- Sau tải link/xử lý, tool probe codec; không phải H.264 yuv420p + AAC-LC trong MP4/MOV thì tự tạo bản iPhone H.264 High yuv420p (giữ độ phân giải, trần 1080x1920, giữ fps, CRF 19 preset fast, AAC-LC 256k 48kHz, Fast Start) làm nút chính "Tải xuống / lưu về iPhone (H.264)", giữ "Bản gốc" nút phụ. Đã hợp iPhone thì không nén lại. File tải lên/lịch sử cũ có nút "Chuyển bản iPhone (H.264)"; xem trước file AV1 báo rõ thay vì màn hình đen.
+- Đo thật file Reel AV1 15,045s: chuyển 15,7s → H.264 High yuv420p 720x1280 30fps + AAC-LC 48kHz stereo, 15,071s, 3.916.493 byte, moov tại byte 36 trước mdat 18022. Hủy giữa chừng không để lại file dở.
+- E2E local: upload AV1 nhận diện needs_iphone, job chuyển đổi done 100%, tải Range 206 attachment, tách MP3 ~321 kbps, probe MP4 trực tiếp ok, giao diện sáng #FFF7E8 + bottom nav còn nguyên.
