@@ -264,3 +264,9 @@ Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chí
 - Sau tải link/xử lý, tool probe codec; không phải H.264 yuv420p + AAC-LC trong MP4/MOV thì tự tạo bản iPhone H.264 High yuv420p (giữ độ phân giải, trần 1080x1920, giữ fps, CRF 19 preset fast, AAC-LC 256k 48kHz, Fast Start) làm nút chính "Tải xuống / lưu về iPhone (H.264)", giữ "Bản gốc" nút phụ. Đã hợp iPhone thì không nén lại. File tải lên/lịch sử cũ có nút "Chuyển bản iPhone (H.264)"; xem trước file AV1 báo rõ thay vì màn hình đen.
 - Đo thật file Reel AV1 15,045s: chuyển 15,7s → H.264 High yuv420p 720x1280 30fps + AAC-LC 48kHz stereo, 15,071s, 3.916.493 byte, moov tại byte 36 trước mdat 18022. Hủy giữa chừng không để lại file dở.
 - E2E local: upload AV1 nhận diện needs_iphone, job chuyển đổi done 100%, tải Range 206 attachment, tách MP3 ~321 kbps, probe MP4 trực tiếp ok, giao diện sáng #FFF7E8 + bottom nav còn nguyên.
+
+## Giao diện có hình video toàn tool (2026-12-13)
+- Lịch sử/danh sách file/thứ tự/dòng thời gian/đầu vào xử lý/xem trước/kết quả tải link đều hiện ảnh bìa khung hình thật (FFmpeg, rộng ≤360px, cache `DATA_DIR/thumbs`, tạo lười qua `/thumb/...`, cần đăng nhập như file; dọn theo retention + trần 600 ảnh).
+- Âm thanh hiện biểu tượng ♪ + nhãn "Âm thanh"; ảnh tải lên hiện chính ảnh đó; xem trước video có poster.
+- Tên thân thiện tiếng Việt cho mọi loại tác vụ/trạng thái (vd `iphone_convert`→"Chuyển bản iPhone", `done`→"Hoàn thành", `interrupted`→"Đã dừng"); tiêu đề sạch bỏ mã băm/mã số dài/hậu tố kỹ thuật; thẻ lịch sử có ảnh bìa 92×132, chạm để phát ngay trong thẻ, nút tải full-width bên dưới.
+- Kiểm thử local: lịch sử cũ kiểu ảnh chụp màn hình được bổ sung nhãn/tiêu đề/ảnh bìa; thumbnail 200 JPEG 25.412 byte, chưa đăng nhập 401, cache dùng lại; upload AV1/MP3/ảnh đều có hình hoặc biểu tượng nhạc; job Tách MP3 thật hoàn thành 320 kbps; health/downloader probe MP4 trực tiếp OK; JS `node --check` đạt.

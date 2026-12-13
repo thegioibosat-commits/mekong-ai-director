@@ -563,6 +563,28 @@ def extract_frame(src, dst, at=1.0, progress_cb=None, cancel_event=None):
                1, progress_cb, cancel_event)
     return [dst]
 
+def make_thumbnail(src, dst, at=1.0):
+    """Ảnh bìa nhỏ (rộng tối đa 360px) cho lịch sử/danh sách file.
+    Thử khung tại ~1 giây, video ngắn thì lùi về khung đầu. Trả True nếu tạo được."""
+    dst = Path(dst); dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_suffix(".part.jpg")
+    for ss in (float(at), None):  # ảnh tĩnh không seek được -> thử không -ss
+        cmd = [FFMPEG, "-hide_banner", "-y", "-nostats"]
+        if ss is not None:
+            cmd += ["-ss", str(ss)]
+        cmd += ["-i", str(src), "-frames:v", "1", "-update", "1",
+                "-vf", "scale='min(360,iw)':-2,format=yuvj420p", "-q:v", "4",
+                "-threads", THREADS, str(tmp)]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        except Exception:
+            return False
+        if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
+            tmp.replace(dst)
+            return True
+        tmp.unlink(missing_ok=True)
+    return False
+
 # 14. Xuất riêng: video / mp3 / giọng nói / nhạc nền
 def export_separate(src, out_dir, kind="video", progress_cb=None, cancel_event=None):
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)

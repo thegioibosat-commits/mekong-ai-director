@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("DATA_DIR") or os.environ.get("STUDIO_DATA_DIR")
             or (ROOT / "data"))
 UPLOADS, OUTPUTS, TMP = DATA / "uploads", DATA / "outputs", DATA / "tmp"
+THUMBS = DATA / "thumbs"  # ảnh bìa lịch sử, tạo lười khi xem, có cache
 HISTORY_FILE = DATA / "history.json"
-for d in (UPLOADS, OUTPUTS, TMP):
+for d in (UPLOADS, OUTPUTS, TMP, THUMBS):
     d.mkdir(parents=True, exist_ok=True)
 
 MAX_UPLOAD = int(os.environ.get("STUDIO_MAX_UPLOAD_MB", "500")) * 1024 * 1024
@@ -77,6 +78,18 @@ def cleanup_data(force=False):
             if p.name not in busy and now - p.stat().st_mtime > RETENTION_DAYS * 86400:
                 freed += p.stat().st_size; p.unlink(missing_ok=True)
                 removed += 1; files.remove(p)
+    # Ảnh bìa: dọn theo retention và trần 600 ảnh (cũ nhất trước), không phình vô hạn
+    try:
+        thumbs = sorted((p for p in THUMBS.iterdir() if p.is_file()),
+                        key=lambda x: x.stat().st_mtime)
+        for p in thumbs:
+            if RETENTION_DAYS > 0 and now - p.stat().st_mtime > RETENTION_DAYS * 86400:
+                p.unlink(missing_ok=True); removed += 1
+        thumbs = [p for p in thumbs if p.exists()]
+        for p in thumbs[:-600] if len(thumbs) > 600 else []:
+            p.unlink(missing_ok=True); removed += 1
+    except Exception:
+        pass
     total = sum(p.stat().st_size for p in files if p.exists())
     cap = MAX_DATA_MB * 1024 * 1024
     if cap > 0 and total > cap:
@@ -119,6 +132,58 @@ def safe_name(name):
     name = re.sub(r"[^\w.\-À-ỹ ]+", "_", name, flags=re.UNICODE).strip() or "file"
     return name[:120]
 
+
+# Tên thân thiện tiếng Việt cho giao diện: không hiện mã kỹ thuật cho người dùng
+JOB_LABELS = {
+    "download": "Tải video từ liên kết",
+    "iphone_convert": "Chuyển bản iPhone",
+    "extract_mp3": "Tách MP3",
+    "extract_audio": "Tách toàn bộ âm thanh",
+    "demucs": "Tách giọng nói & nhạc nền",
+    "mute": "Xóa tiếng, giữ hình",
+    "trim": "Cắt video / âm thanh",
+    "merge_videos": "Ghép video",
+    "merge_music": "Ghép nhạc",
+    "mix_audio": "Trộn nhạc nền",
+    "speed": "Đổi tốc độ video",
+    "logo": "Chèn logo",
+    "crop": "Cắt khung hình",
+    "extract_frame": "Trích ảnh từ video",
+    "export": "Xuất file riêng",
+}
+STATUS_LABELS = {
+    "queued": "Đang chờ", "running": "Đang xử lý", "done": "Hoàn thành",
+    "failed": "Lỗi", "cancelled": "Đã hủy", "interrupted": "Đã dừng",
+}
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}
+AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
+
+def clean_title(name):
+    """Tên file -> tiêu đề dễ đọc: bỏ mã băm, dấu thời gian, hậu tố kỹ thuật."""
+    t = Path(str(name or "")).stem
+    t = re.sub(r"^\d{6}-[0-9a-f]{6}-", "", t)                 # tiền tố upload HHMMSS-hash-
+    t = re.sub(r"-(?:iphone_convert|extract_mp3|extract_audio|demucs|mute|trim|"
+               r"merge_videos|merge_music|mix_audio|speed|logo|crop|extract_frame|export)"
+               r"-\d{8}-\d{6}-[0-9a-f]{6}", "", t)           # -<loại>-ngày-giờ-hash
+    t = re.sub(r"-\d{8}-\d{6}-[0-9a-f]{6}$", "", t)
+    t = re.sub(r"-iphone(?:-h264)?$", "", t)
+    t = re.sub(r"-reels$", "", t)
+    t = t.replace("giong-noi", "giọng nói").replace("nhac-nen", "nhạc nền")
+    t = re.sub(r"\b\d{10,}\b", "", t)                        # mã số dài của nền tảng
+    t = re.sub(r"[-_]+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip(" -_·")
+    if not t:
+        t = "Video chưa có tên"
+    return t[0].upper() + t[1:]
+
+def thumb_url_for(kind, name, probe=None):
+    """URL ảnh bìa cho video/ảnh; âm thanh trả None để giao diện hiện biểu tượng nhạc."""
+    ext = Path(str(name)).suffix.lower()
+    if (probe or {}).get("has_video") or ext in IMAGE_EXTS or ext in VIDEO_EXTS:
+        return f"/thumb/{kind}/{quote(Path(str(name)).name)}"
+    return None
+
 def file_info(path, kind):
     p = Path(path)
     info = {"id": f"{kind}/{p.name}", "name": p.name, "kind": kind,
@@ -129,6 +194,9 @@ def file_info(path, kind):
     except Exception as e:
         info["probe"] = {"error": str(e)[:200]}
     pr = info["probe"]
+    info["display_name"] = clean_title(p.name)
+    info["thumb_url"] = thumb_url_for(kind, p.name, pr)
+    info["is_audio"] = bool(pr.get("has_audio")) and not pr.get("has_video")
     info["iphone_compatible"] = core.iphone_compatible(pr)
     info["needs_iphone"] = bool(pr.get("has_video")) and not info["iphone_compatible"]
     return info
@@ -308,7 +376,39 @@ def worker():
                 except Exception: pass
 
 def public_job(j):
-    return {k: v for k, v in j.items() if not k.startswith("_")}
+    """Bản gửi cho giao diện: thêm tên tiếng Việt, tiêu đề sạch, ảnh bìa.
+    Lịch sử cũ (thiếu các trường mới) cũng được bổ sung tại đây."""
+    out = {k: v for k, v in j.items() if not k.startswith("_")}
+    out["type_label"] = JOB_LABELS.get(j.get("type"), "Tác vụ xử lý")
+    out["status_label"] = STATUS_LABELS.get(j.get("status"), "Đang xử lý")
+    outs = []
+    for o in j.get("outputs") or []:
+        o = dict(o)
+        name = o.get("name") or Path(str(o.get("id", ""))).name
+        kind = o.get("kind") or str(o.get("id", "outputs/")).split("/")[0]
+        if kind not in ("uploads", "outputs"):
+            kind = "outputs"
+        o.setdefault("display_name", clean_title(name))
+        if "thumb_url" not in o:
+            o["thumb_url"] = thumb_url_for(kind, name, o.get("probe"))
+        if "is_audio" not in o:
+            pr = o.get("probe") or {}
+            o["is_audio"] = (bool(pr.get("has_audio")) and not pr.get("has_video")) \
+                or Path(name).suffix.lower() in AUDIO_EXTS
+        outs.append(o)
+    out["outputs"] = outs
+    src_title = ((j.get("source") or {}).get("title") or "").strip()
+    if src_title:
+        out["title"] = src_title
+    elif outs:
+        # Ưu tiên bản iPhone/bản chính để đặt tên thẻ lịch sử
+        main = next((o for o in outs if o.get("variant") != "original"), outs[0])
+        out["title"] = main.get("display_name") or clean_title(main.get("name"))
+    elif j.get("inputs"):
+        out["title"] = clean_title(Path(str(j["inputs"][0])).name)
+    else:
+        out["title"] = out["type_label"]
+    return out
 
 def parse_multipart_file(path, content_type):
     """Tách multipart từ file tạm qua mmap (nhiều file, không nạp cả body vào RAM).
@@ -403,7 +503,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "downloader": dl.downloader_status(),
                                        "auth_required": bool(STUDIO_PASSWORD)})
             if not self.authed():
-                if path.startswith("/api/") or path.startswith("/media/"):
+                if path.startswith("/api/") or path.startswith("/media/") or path.startswith("/thumb/"):
                     return self.send_json({"error": "Cần đăng nhập."}, 401)
                 return self.send_login()
             if path in ("/", "/index.html"):
@@ -425,6 +525,8 @@ class Handler(BaseHTTPRequestHandler):
                                200 if j else 404)
             elif path.startswith("/media/"):
                 self.serve_media(path, parse_qs(u.query))
+            elif path.startswith("/thumb/"):
+                self.serve_thumb(path)
             else:
                 self.send_json({"error": "Không thấy trang."}, 404)
         except Exception as e:
@@ -475,6 +577,33 @@ class Handler(BaseHTTPRequestHandler):
                 if not chunk:
                     break
                 self.wfile.write(chunk); remain -= len(chunk)
+
+
+    _thumb_lock = threading.Lock()
+    def serve_thumb(self, path):
+        """Ảnh bìa video/ảnh cho lịch sử: tạo lười lần đầu rồi cache trong
+        DATA_DIR/thumbs. Đã qua kiểm tra đăng nhập ở do_GET."""
+        parts = path.strip("/").split("/", 2)  # thumb/<kind>/<name>
+        if len(parts) < 3 or parts[1] not in ("uploads", "outputs"):
+            return self.send_json({"error": "Ảnh bìa không hợp lệ."}, 404)
+        base = UPLOADS if parts[1] == "uploads" else OUTPUTS
+        p = (base / Path(parts[2]).name).resolve()
+        if base.resolve() not in p.parents or not p.exists():
+            return self.send_json({"error": "Không thấy file."}, 404)
+        st = p.stat()
+        key = hashlib.sha1(f"{parts[1]}/{p.name}:{st.st_size}:{int(st.st_mtime)}"
+                           .encode()).hexdigest()[:20]
+        thumb = THUMBS / f"{key}.jpg"
+        if not thumb.exists():
+            with Handler._thumb_lock:
+                if not thumb.exists() and not core.make_thumbnail(str(p), str(thumb)):
+                    return self.send_json({"error": "Chưa tạo được ảnh bìa."}, 404)
+        body = thumb.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
 
     def do_POST(self):
         u = urlparse(self.path); path = unquote(u.path)
