@@ -28,7 +28,8 @@ MAX_DATA_MB = int(os.environ.get("STUDIO_MAX_DATA_MB", "4096"))
 # STUDIO_SECRET riêng). Không đặt mật khẩu = mở như bản local. Cookie ký
 # HMAC, hạn 30 ngày, không phải đăng nhập lại liên tục trên iPhone.
 STUDIO_PASSWORD = (os.environ.get("STUDIO_PASSWORD")
-                   or os.environ.get("DIRECTOR_PASSWORD", ""))
+                   or os.environ.get("DIRECTOR_PASSWORD")
+                   or os.environ.get("MEKONG_DIRECTOR_PASSWORD", ""))
 STUDIO_SECRET = (os.environ.get("STUDIO_SECRET") or STUDIO_PASSWORD or "local").encode()
 COOKIE_NAME = "duy_nguyen_studio"
 COOKIE_DAYS = 30
