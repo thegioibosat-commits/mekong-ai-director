@@ -96,3 +96,12 @@ trung thực qua `/api/health`: `available` / `installing` / `not_installed`.
 Đăng nhập cookie 30 ngày bằng `STUDIO_PASSWORD` hoặc `DIRECTOR_PASSWORD`
 dự phòng. Nếu v2 vẫn không xuất hiện sau push, đó là bằng chứng lỗi phía
 Railway (trigger/build) và cần log trong dashboard để xử lý tiếp.
+
+### Kết quả theo dõi v2
+
+Push v2 commit `5cf4ddd53e943447050902885a595ca9db15d361`, theo dõi
+13:39–13:53 +07 (29 lượt, log `deploy-monitor-v2-20261213.log`): app cũ vẫn
+phục vụ suốt thời gian theo dõi (`/` 302 `/login`, tiêu đề Đăng nhập MEKONG
+AI FILM STUDIO, `/api/health` 401). Image v2 đã nhẹ tối đa nên khả năng cao
+service Railway không tự deploy từ GitHub `main` hoặc build bị chặn phía
+Railway; cần log dashboard Railway để xác minh và kích hoạt deploy.

@@ -39,6 +39,25 @@ video,audio{width:100%;max-height:52vh;background:#000;border-radius:10px}
 <button id="uploadBtn">Tải file lên</button> <span id="upMsg"></span>
 <div id="files"></div></section>
 
+
+<section class="card"><h3>1b. Tải video từ link (Facebook · TikTok · YouTube · Instagram · MP4)</h3>
+<div class="sub">Chỉ tải video <b>công khai</b> bạn có quyền lưu. Video riêng tư, cần đăng nhập hoặc có bảo vệ bản quyền sẽ báo rõ, không vượt qua. Ưu tiên bản gốc, không nén lại không cần thiết.</div>
+<label>Link video</label>
+<input id="dl_url" type="url" inputmode="url" placeholder="Dán link Facebook Reels / TikTok / YouTube Shorts / Instagram / MP4…">
+<button id="dlProbeBtn" style="width:100%;min-height:58px;margin-top:10px">Kiểm tra video</button>
+<div id="dlMeta"></div>
+<label>Chất lượng</label>
+<select id="dl_quality">
+<option value="original">Bản gốc (tốt nhất nguồn có)</option>
+<option value="4k">4K (nếu nguồn có)</option>
+<option value="1080p">1080p</option>
+<option value="720p">720p</option>
+<option value="mp3">Chỉ lấy MP3</option>
+</select>
+<button id="dlBtn" style="width:100%;min-height:58px;margin-top:10px">Tải video về tool</button>
+<div class="sub">Tải nhiều link: dán link tiếp theo rồi bấm tải, các tác vụ xếp hàng chạy từng cái một, hủy được.</div>
+<div id="dlBox"></div></section>
+
 <section class="card"><h3>2. Thứ tự đoạn &amp; dòng thời gian</h3>
 <div class="sub">Kéo thả để đổi thứ tự (trên iPhone dùng nút ↑ ↓). Thứ tự này dùng cho ghép video/nhạc, trộn nhạc nền (video trước, nhạc sau) và chèn logo (video trước, logo sau).</div>
 <div id="timeline"></div><div id="order"></div></section>
@@ -94,7 +113,7 @@ async function loadHealth(){try{const h=await api("/api/health");
  $("health").textContent="Máy chủ sẵn sàng · Demucs: "+(h.demucs.available?"sẵn sàng, chỉ chạy khi yêu cầu":"chưa cài trên máy này — bấm tách giọng sẽ báo rõ, không giả kết quả");
 }catch(e){$("health").textContent="Chưa kết nối được máy chủ: "+e.message}}
 async function loadFiles(){const d=await api("/api/files");uploads=d.uploads;outputs=d.outputs;
- order=order.filter(id=>uploads.some(f=>f.id===id));
+ order=order.filter(id=>[...uploads,...outputs].some(f=>f.id===id));
  if(!order.length)order=uploads.map(f=>f.id);
  renderFiles();renderOrder();loadHistory()}
 function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.height:"",p.duration?fmt(p.duration):"",
@@ -105,7 +124,7 @@ function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.heigh
 function renderFiles(){$("files").innerHTML=
  (uploads.length?"<h4>File đã tải lên</h4>"+uploads.map(fileRow).join(""):"<p class='sub'>Chưa có file nào.</p>")+
  (outputs.length?"<h4>Kết quả</h4>"+outputs.map(fileRow).join(""):"")}
-function renderOrder(){const byId=Object.fromEntries(uploads.map(f=>[f.id,f]));
+function renderOrder(){const byId=Object.fromEntries([...uploads,...outputs].map(f=>[f.id,f]));
  const total=order.reduce((a,id)=>a+((byId[id]?.probe?.duration)||1),0)||1;
  $("timeline").innerHTML=order.map((id,i)=>{const f=byId[id];if(!f)return"";
   const w=Math.max(8,((f.probe?.duration||1)/total*100));
@@ -165,5 +184,48 @@ async function loadHistory(){try{const d=await api("/api/history");
  :"<p class='sub'>Chưa có dự án nào.</p>"}catch(e){}}
 $("cleanBtn").onclick=async()=>{const d=await api("/api/cleanup",{method:"POST"});
  alert("Đã dọn "+d.cleaned_temp+" mục tạm. File của bạn và kết quả vẫn giữ nguyên.")};
+
+let dlMeta=null,dlJob=null,dlPoller=null;
+const esc=t=>String(t||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+$("dlProbeBtn").onclick=async()=>{const url=$("dl_url").value.trim();
+ if(!url){$("dlMeta").innerHTML="<p class='err'>Hãy dán link video trước.</p>";return}
+ $("dlMeta").innerHTML="<p>Đang kiểm tra video…</p>";
+ try{const d=await api("/api/download/probe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+  dlMeta=d.meta;const m=dlMeta;
+  const size=m.filesize_approx?" · khoảng "+(m.filesize_approx/1048576).toFixed(1)+" MB":"";
+  const res=m.width?" · "+m.width+"×"+m.height:"";
+  $("dlMeta").innerHTML=`${m.thumbnail?`<img src="${esc(m.thumbnail)}" style="width:100%;border-radius:10px;margin-top:10px">`:""}
+   <p><b>${esc(m.title)}</b><br><small>${esc(m.platform)} · ${m.duration?fmt(m.duration):"?"}${res}${size}${m.uploader?" · "+esc(m.uploader):""}</small></p>`;
+ }catch(e){$("dlMeta").innerHTML="<p class='err'>"+esc(e.message)+"</p>"}};
+$("dlBtn").onclick=async()=>{const url=$("dl_url").value.trim();
+ if(!url){$("dlBox").innerHTML="<p class='err'>Hãy dán link video trước.</p>";return}
+ try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({type:"download",inputs:[],params:{url,quality:$("dl_quality").value}})});
+  dlJob=j.id;pollDl();
+ }catch(e){$("dlBox").innerHTML="<p class='err'>"+esc(e.message)+"</p>"}};
+async function pollDl(){clearTimeout(dlPoller);if(!dlJob)return;
+ const j=await api("/api/jobs/"+dlJob);
+ const st={queued:"Đang chờ tải",running:"Đang tải",done:"Đã tải xong",failed:"Lỗi",cancelled:"Đã hủy"}[j.status]||j.status;
+ $("dlBox").innerHTML=`<p><b>${st}</b> · ${j.progress||0}%</p>
+  <div class="bar"><i style="width:${j.progress||0}%"></i></div>
+  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelDl()">Hủy tải</button></p>`:""}
+  ${j.error?`<p class="err">${esc(j.error)}</p>`:""}
+  ${(j.outputs||[]).map(o=>`<p class="ok">Đã tải: ${esc(o.name)}</p>
+   <p><a class="dl" href="${o.download_url}" download>Tải xuống / lưu về iPhone</a>
+   <button class="ghost" onclick="preview('${o.id}')">Xem trước</button></p>
+   <p><button onclick="handoff('${o.id}','trim')">Đưa vào cắt</button>
+   <button onclick="handoff('${o.id}','merge_videos')">Đưa vào ghép</button>
+   <button onclick="handoff('${o.id}','extract_mp3')">Tách MP3</button>
+   <button onclick="handoff('${o.id}','mix_audio')">Thêm nhạc nền</button>
+   <button class="ghost" onclick="analyzeHook()">Phân tích nội dung đối thủ bằng AI</button></p>`).join("")}`;
+ if(["queued","running"].includes(j.status))dlPoller=setTimeout(pollDl,700);
+ else loadFiles()}
+async function cancelDl(){await api("/api/jobs/"+dlJob+"/cancel",{method:"POST"});pollDl()}
+function handoff(id,op){if(!order.includes(id))order.push(id);
+ $("op").value=op;renderOrder();
+ document.querySelectorAll("section.card")[3].scrollIntoView({behavior:"smooth"});
+ alert("Đã đưa file vào mục Xử lý. Kiểm tra thông số rồi bấm Bắt đầu xử lý.")}
+function analyzeHook(){alert("Phân tích nội dung đối thủ bằng AI cần kết nối Gemini/Mekong hiện có của sếp. Module tải video đã sẵn sàng đưa file vào; em không giả kết quả phân tích và không tiêu credit Ultra.")}
+
 loadHealth();loadFiles();
 </script></body></html>

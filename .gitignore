@@ -8,3 +8,4 @@ __pycache__/
 .venv-demucs/
 tests/work-phase2/
 tests/work-demucs/
+.venv-downloader/

@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote, quote
 import studio_core as core
+import downloader as dl
 
 ROOT = Path(__file__).resolve().parent
 # Railway: gắn volume tại /data và đặt DATA_DIR=/data. Local: ./data
@@ -144,6 +145,16 @@ def run_job(job):
     def prog(p):
         job["progress"] = int(p)
     try:
+        if job["type"] == "download":
+            params = job.get("params") or {}
+            meta = dl.probe_url(params.get("url", ""))
+            job["source"] = meta; save_history()
+            outs = dl.download_url(params.get("url", ""), OUTPUTS,
+                                   params.get("quality", "original"),
+                                   prog, cancel, meta=meta)
+            job["outputs"] = [file_info(o, "outputs") for o in outs]
+            job["status"] = "done"; job["progress"] = 100
+            return
         inputs = [resolve_input(i) for i in job["inputs"]]
         params = job.get("params") or {}
         stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -209,7 +220,7 @@ def run_job(job):
         job["status"] = "done"; job["progress"] = 100
     except core.JobCancelled as e:
         job["status"] = "cancelled"; job["error"] = str(e)
-    except core.DemucsUnavailable as e:
+    except (core.DemucsUnavailable, dl.DownloadError) as e:
         job["status"] = "failed"; job["error"] = str(e)
     except Exception as e:
         job["status"] = "failed"; job["error"] = str(e)[-1500:]
@@ -337,6 +348,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Health nhẹ cho Railway: không import torch, không cần đăng nhập
                 return self.send_json({"ok": True, "app": "DUY NGUYỄN – VIDEO & AUDIO STUDIO",
                                        "demucs": core.demucs_status(),
+                                       "downloader": dl.downloader_status(),
                                        "auth_required": bool(STUDIO_PASSWORD)})
             if not self.authed():
                 if path.startswith("/api/") or path.startswith("/media/"):
@@ -462,12 +474,22 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"files": saved})
                 finally:
                     tmp.unlink(missing_ok=True)
+            elif path == "/api/download/probe":
+                req = json.loads(self.read_body() or b"{}")
+                try:
+                    self.send_json({"ok": True, "meta": dl.probe_url(req.get("url", ""))})
+                except Exception as e:
+                    self.send_json({"error": str(e)}, 400)
             elif path == "/api/jobs":
                 req = json.loads(self.read_body() or b"{}")
-                if not req.get("type") or not req.get("inputs"):
+                if not req.get("type") or (not req.get("inputs")
+                                           and req.get("type") != "download"):
                     return self.send_json({"error": "Thiếu loại tác vụ hoặc file đầu vào."}, 400)
+                if req.get("type") == "download":
+                    # Kiểm tra SSRF/nền tảng ngay khi nhận, trước khi xếp hàng
+                    dl.validate_url((req.get("params") or {}).get("url", ""))
                 job = {"id": uuid.uuid4().hex, "type": req["type"],
-                       "inputs": req["inputs"], "params": req.get("params") or {},
+                       "inputs": req.get("inputs") or [], "params": req.get("params") or {},
                        "status": "queued", "progress": 0, "outputs": [],
                        "error": "", "created_at": time.time(), "_cancel": threading.Event()}
                 with queue_lock:

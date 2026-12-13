@@ -7,3 +7,4 @@ tests/work
 tests/*.json
 *.md
 .DS_Store
+.venv-downloader

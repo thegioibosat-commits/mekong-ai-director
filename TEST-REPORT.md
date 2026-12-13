@@ -206,3 +206,12 @@ hàng đợi tối đa 20, chạy 1 tác vụ/lúc.
   3s ra MP3 3,02s 320 kbps; trang chủ 200.
 - Chưa nghiệm thu Demucs/iPhone trên Railway cho tới khi bản mới thật sự
   xuất hiện trên đường dẫn trực tuyến.
+
+## Video Downloader (staging/local, chưa deploy)
+
+Xem chi tiết [DOWNLOADER-REPORT.md](DOWNLOADER-REPORT.md). Tóm tắt test thật
+13/12/2026: MP4 trực tiếp, YouTube Shorts 720p + MP3, Facebook Reels bản
+gốc, Instagram bản gốc đều tải đạt và đo bằng ffprobe; TikTok probe đạt, bản
+gốc lần đầu timeout CDN, thử lại 720p đạt. Hàng đợi/hủy, bàn giao cắt + tách
+MP3, Range/attachment và chặn SSRF đều đạt. Module còn ở working tree
+staging, chưa đẩy lên main/production.
