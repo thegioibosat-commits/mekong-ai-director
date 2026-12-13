@@ -215,3 +215,46 @@ gốc, Instagram bản gốc đều tải đạt và đo bằng ffprobe; TikTok 
 gốc lần đầu timeout CDN, thử lại 720p đạt. Hàng đợi/hủy, bàn giao cắt + tách
 MP3, Range/attachment và chặn SSRF đều đạt. Module còn ở working tree
 staging, chưa đẩy lên main/production.
+
+## Bản test v2 + Video Downloader — push 2026-12-13 14:15 +07
+
+- Commit test: `88d79d473a4ed51168ac1016faaff334d0b2a49b`
+  "DUY NGUYEN lightweight v2 + Video Downloader test" trên
+  `thegioibosat-commits/mekong-ai-director` nhánh `main` (21 file,
+  HEAD xác minh lại sau push khớp commit này).
+- Hồi quy local trước push: `py_compile` app/studio_core/downloader đạt;
+  health 200 (Demucs available + model_cached, Downloader available);
+  trang chủ đúng tiêu đề DUY NGUYỄN; tải lên video 3s đạt; tách MP3
+  đạt 3,02s/320 kbps/48 kHz; cắt 0,5–2,0s đạt 1,5s 1080×1920;
+  probe + tải MP4 trực tiếp công khai đạt (960×540, 5,06s, 1,13 MB,
+  bản gốc không nén lại); chặn URL nội bộ/SSRF đạt.
+- Monitor domain 14:15:51–14:36:03 +07, 40 lượt/30 giây
+  (`deploy-monitor-v3-20261213.log`): bản cũ vẫn phục vụ suốt thời gian
+  (`/` 302 `/login`, tiêu đề "Đăng nhập MEKONG AI FILM STUDIO",
+  `/api/health` 401). App mới chưa xuất hiện; chưa nghiệm thu
+  iPhone/Demucs/Reels 10 phút trên service test.
+- Railway build/runtime log, nguồn repo/branch của service, trạng thái
+  auto-deploy: chưa xác minh được vì chưa đăng nhập Railway dashboard
+  (thẻ đăng nhập đang chờ sếp). Đã xác minh phía GitHub: đúng repo,
+  nhánh `main`, HEAD `88d79d47…`; domain công khai vẫn bản cũ.
+
+### Trạng thái từng chức năng
+
+| Nhóm | Trạng thái |
+|---|---|
+| Hậu kỳ cũ (MP3, audio, mute, cắt, ghép, crossfade, nhạc, volume, tốc độ, logo, crop, trích khung, xuất Reels) | Đạt local/staging (22/22 + giai đoạn 2); hồi quy MP3/cắt đạt lại 13/12; chờ nghiệm thu trên service test + iPhone |
+| Demucs tách giọng/nhạc | Đạt thật local; bản deploy cài lười vào volume khi bấm dùng; chờ giọng thật trên service test |
+| Downloader MP4 trực tiếp | Đạt staging + hồi quy 13/12 |
+| Downloader YouTube Shorts | Đạt staging (720p + MP3) |
+| Downloader Facebook Reels công khai | Đạt staging bản gốc 1080×1920 |
+| Downloader Instagram công khai | Đạt staging bản gốc 1920×1080 |
+| Downloader TikTok | Đạt staging 720p sau khi bản gốc timeout CDN lần đầu |
+| Hàng đợi/tiến độ/hủy/bàn giao hậu kỳ | Đạt staging |
+| Phân tích AI đối thủ | Điểm nối sẵn, cần kết nối Gemini/Mekong thật, không giả kết quả |
+| Deploy service test + iPhone lưu/phát | Chưa đạt — chờ đăng nhập Railway, kiểm tra log/nguồn service, kích hoạt deploy nếu auto-deploy tắt |
+
+Bước còn lại: sếp đăng nhập Railway → kiểm tra service Director
+(repo/branch/commit, build/runtime log, volume `/data`, biến mật khẩu)
+→ kích hoạt deploy commit `88d79d47…` nếu cần → nghiệm thu iPhone,
+xuất Reels 10 phút thật, Demucs giọng thật trên service test.
+Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chính thức.

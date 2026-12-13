@@ -73,3 +73,15 @@ downloader).
   `.gitignore`, `.dockerignore`, `TEST-REPORT.md`, `DEPLOY.md`
 - Local không đẩy: `.venv-downloader/` (yt-dlp test), 
   `deploy-monitor-v2-20261213.log`
+
+## Đưa vào bản test v2 — 2026-12-13
+
+Sếp duyệt 14:01 +07 đưa Downloader vào cùng bản DUY NGUYỄN nhẹ v2,
+cùng giao diện/service, chỉ bản test. Commit
+`88d79d473a4ed51168ac1016faaff334d0b2a49b` trên `main` đã gồm
+`downloader.py`, `requirements-downloader.txt` (yt-dlp nhẹ trong image)
+và báo cáo này. Hồi quy 13/12: probe + tải MP4 trực tiếp đạt bản gốc,
+chặn SSRF đạt, health báo Downloader available. Monitor domain
+14:15–14:36 +07: app mới chưa xuất hiện trên Railway (bản cũ vẫn phục
+vụ), chờ đăng nhập Railway để xem log/kích hoạt deploy rồi nghiệm thu
+iPhone. Kết quả từng nền tảng ở phần staging phía trên giữ nguyên.

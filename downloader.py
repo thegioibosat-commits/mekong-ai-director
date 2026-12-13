@@ -6,9 +6,10 @@ dung, không video riêng tư, không cookies-from-browser, không vượt tư�
 đăng nhập. Ưu tiên bản gốc, ghép luồng bằng ffmpeg copy (yt-dlp merge),
 không mã hóa lại không cần thiết (trừ chọn MP3).
 """
-import ipaddress, json, os, re, shutil, signal, socket, subprocess, time
+import html as _html, ipaddress, json, os, re, shutil, signal, socket, subprocess, time
+import urllib.error, urllib.request
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 class DownloadError(Exception):
     pass
@@ -138,18 +139,149 @@ def _ytdlp():
         raise DownloadError("Chưa cài yt-dlp trong máy này nên chưa tải được.")
     return exe
 
+
+# UA máy tính: UA di động khiến Facebook trả link fb:// làm yt-dlp lỗi.
+_BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+               "AppleWebKit/537.36 (KHTML, like Gecko) "
+               "Chrome/126.0 Safari/537.36")
+# Resolver link share dùng UA di động để Facebook trả og:url/redirect rõ.
+_RESOLVE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+               "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 "
+               "Mobile/15E148 Safari/604.1")
+_FB_HOSTS = ("facebook.com", "fb.watch", "fb.com")
+
+def _clean_detail(text, limit=240):
+    """Rút gọn lỗi kỹ thuật: bỏ URL dài, không đổ raw link ra giao diện."""
+    text = re.sub(r"https?://\S+", "", text or "")
+    text = re.sub(r"\s+", " ", text).strip(" :.-")
+    return text[:limit]
+
+def _fb_host_ok(host):
+    host = (host or "").lower()
+    return any(host == h or host.endswith("." + h) for h in _FB_HOSTS)
+
+def _ids_from_url(url, depth=0):
+    """Trích id video/story từ URL, kể cả next= của trang login Facebook."""
+    ids, extra = [], []
+    if depth > 3 or not url:
+        return ids, extra
+    u = urlparse(url)
+    for pat in (r"/reel/(\d+)", r"/videos/(\d+)", r"/watch/(\d+)",
+                r"/posts/(?:[^/]+/)?(\d+)"):
+        m = re.search(pat, u.path)
+        if m: ids.append(m.group(1))
+    q = parse_qs(u.query)
+    for key in ("v", "video_id", "story_fbid", "fbid"):
+        for val in q.get(key, []):
+            if val.isdigit(): ids.append(val)
+    for key in ("next", "share_url", "u"):
+        for val in q.get(key, []):
+            sub_ids, sub_extra = _ids_from_url(unquote(val), depth + 1)
+            ids += sub_ids; extra += sub_extra
+            if _fb_host_ok(urlparse(unquote(val)).hostname):
+                extra.append(unquote(val))
+    return ids, extra
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def resolve_facebook_candidates(url):
+    """Link share/r, share/v, fb.watch: theo redirect thủ công (allowlist
+    host Facebook, kiểm tra SSRF từng bước), đọc og:url nếu Facebook trả
+    trang 200, trích id từ URL cuối/login-next và dựng link canonical
+    reel/watch để yt-dlp đọc được. Trả danh sách ứng viên theo ưu tiên."""
+    candidates = []
+    def add(u):
+        if u and u not in candidates and _fb_host_ok(urlparse(u).hostname):
+            candidates.append(u)
+    chain = [url]
+    current = url
+    opener = urllib.request.build_opener(_NoRedirect)
+    for _ in range(8):
+        try:
+            validate_url(current)
+        except DownloadError:
+            break
+        if not _fb_host_ok(urlparse(current).hostname):
+            break
+        req = urllib.request.Request(current, headers={
+            "User-Agent": _RESOLVE_UA,
+            "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8"})
+        try:
+            with opener.open(req, timeout=20) as resp:
+                body = resp.read(524288).decode("utf-8", "ignore")
+                for pat in (r'property="og:url"\s+content="([^"]+)"',
+                            r'rel="canonical"\s+href="([^"]+)"'):
+                    m = re.search(pat, body)
+                    if m:
+                        og = _html.unescape(m.group(1))
+                        for vid in _ids_from_url(og)[0]:
+                            add(f"https://www.facebook.com/reel/{vid}")
+                            add(f"https://www.facebook.com/watch/?v={vid}")
+                        add(og)
+                for vid in re.findall(r'"video_id"\s*:\s*"(\d+)"', body)[:3]:
+                    add(f"https://www.facebook.com/reel/{vid}")
+                    add(f"https://www.facebook.com/watch/?v={vid}")
+            break
+        except urllib.error.HTTPError as e:
+            loc = e.headers.get("Location") if e.headers else None
+            if e.code in (301, 302, 303, 307, 308) and loc:
+                current = urljoin(current, loc)
+                chain.append(current)
+                continue
+            break
+        except Exception:
+            break
+    for u in chain:
+        ids, extra = _ids_from_url(u)
+        for e in extra: add(e)
+        for vid in ids:
+            add(f"https://www.facebook.com/reel/{vid}")
+            add(f"https://www.facebook.com/watch/?v={vid}")
+    # story.php canonical từ login-next (nếu có đủ story_fbid + id)
+    for u in chain:
+        q = parse_qs(urlparse(u).query)
+        for nxt in q.get("next", []):
+            nq = parse_qs(urlparse(unquote(nxt)).query)
+            if nq.get("story_fbid") and nq.get("id"):
+                add("https://www.facebook.com/story.php?story_fbid="
+                    + nq["story_fbid"][0] + "&id=" + nq["id"][0])
+    add(url)
+    return candidates
+
+def _candidate_urls(url, platform):
+    if platform == "facebook":
+        u = urlparse(url)
+        if ("/share/" in u.path or u.path.startswith("/login")
+                or (u.hostname or "").lower().endswith("fb.watch")):
+            return resolve_facebook_candidates(url)
+    return [url]
+
 def probe_url(url):
     """Đọc thông tin video công khai: ảnh bìa, tiêu đề, thời lượng, độ phân
     giải, dung lượng ước tính, chất lượng khả dụng. Không tải file."""
     platform = validate_url(url)
     exe = _ytdlp()
-    rc, lines = _run([exe, "--no-playlist", "--no-warnings",
-                      "--socket-timeout", "20", "-J", url], PROBE_TIMEOUT)
+    rc, lines, used_url = 1, [], url
+    for cand in _candidate_urls(url, platform):
+        try:
+            validate_url(cand)
+        except DownloadError:
+            continue
+        rc, lines = _run([exe, "--no-playlist", "--no-warnings",
+                          "--socket-timeout", "20",
+                          "--user-agent", _BROWSER_UA, "-J", cand],
+                         PROBE_TIMEOUT)
+        used_url = cand
+        if rc == 0:
+            break
     if rc != 0:
-        tail = " ".join(lines[-3:])[-600:]
+        tail = _clean_detail(" ".join(lines[-3:]))
         raise DownloadError(
-            "Không đọc được video công khai từ link này (có thể video riêng "
-            f"tư, cần đăng nhập, hoặc nền tảng chặn máy chủ). Chi tiết: {tail}")
+            "Không đọc được video công khai từ link này. Facebook có thể "
+            "đang chặn máy chủ hoặc video cần đăng nhập/riêng tư. "
+            + (f"Chi tiết ngắn: {tail}" if tail else ""))
     try:
         d = json.loads("\n".join(lines))
     except Exception:
@@ -173,7 +305,7 @@ def probe_url(url):
             "filesize_approx": d.get("filesize_approx") or d.get("filesize"),
             "heights": heights[:8], "qualities": qualities,
             "uploader": d.get("uploader") or d.get("channel") or "",
-            "id": d.get("id") or ""}
+            "id": d.get("id") or "", "canonical_url": used_url}
 
 # Khung giới hạn theo lớp chất lượng (giữ video dọc FHD không bị hạ oan):
 _QUALITY_BOX = {"4k": (2160, 3840), "1080p": (1920, 1920), "720p": (1280, 1280)}
@@ -207,8 +339,13 @@ def download_url(url, out_dir, quality="original", progress_cb=None,
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     stem = sanitize_stem(meta.get("title"), platform)
     tmpl = str(out_dir / f"{stem}-%(id)s.%(ext)s")
+    dl_url = (meta or {}).get("canonical_url") or url
+    if dl_url == url and platform == "facebook":
+        cands = _candidate_urls(url, platform)
+        if cands: dl_url = cands[0]
     cmd = [exe, "--no-playlist", "--no-warnings", "--newline",
            "--socket-timeout", "30", "--retries", "3",
+           "--user-agent", _BROWSER_UA,
            "--max-filesize", f"{MAX_MB}M",
            "--no-progress", "--progress",
            "-f", _format_selector(quality), "-o", tmpl]
@@ -216,7 +353,7 @@ def download_url(url, out_dir, quality="original", progress_cb=None,
         cmd += ["-x", "--audio-format", "mp3", "--audio-quality", "320K"]
     else:
         cmd += ["--merge-output-format", "mp4"]
-    cmd.append(url)
+    cmd.append(dl_url)
     before = {p.name for p in out_dir.iterdir()}
     if progress_cb: progress_cb(5)
     rc, lines = _run(cmd, DOWNLOAD_TIMEOUT, progress_cb, cancel_event,
@@ -227,10 +364,11 @@ def download_url(url, out_dir, quality="original", progress_cb=None,
     if rc != 0 or not new:
         for p in new:
             p.unlink(missing_ok=True)
-        tail = " ".join(lines[-3:])[-600:]
+        tail = _clean_detail(" ".join(lines[-3:]))
         raise DownloadError(
-            "Tải không thành công (video có thể riêng tư, cần đăng nhập, "
-            f"vượt giới hạn dung lượng, hoặc nền tảng chặn máy chủ). {tail}")
+            "Tải không thành công. Video có thể riêng tư, cần đăng nhập, "
+            "vượt giới hạn dung lượng, hoặc nền tảng chặn máy chủ. "
+            + (f"Chi tiết ngắn: {tail}" if tail else ""))
     # File lớn nhất là file chính (tránh file phụ nếu có)
     main = max(new, key=lambda p: p.stat().st_size)
     for p in new:

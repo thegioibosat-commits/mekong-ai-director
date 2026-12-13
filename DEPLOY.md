@@ -105,3 +105,21 @@ phục vụ suốt thời gian theo dõi (`/` 302 `/login`, tiêu đề Đăng n
 AI FILM STUDIO, `/api/health` 401). Image v2 đã nhẹ tối đa nên khả năng cao
 service Railway không tự deploy từ GitHub `main` hoặc build bị chặn phía
 Railway; cần log dashboard Railway để xác minh và kích hoạt deploy.
+
+## Cập nhật 2026-12-13 14:36 +07 — commit test v2 + Downloader
+
+- HEAD `main`: `88d79d473a4ed51168ac1016faaff334d0b2a49b`
+  (nhẹ v2 + Video Downloader, 21 file). GitHub đã xác minh đúng
+  repo/branch/commit.
+- Domain `mekong-ai-director-production.up.railway.app` vẫn phục vụ
+  bản cũ sau 40 lượt kiểm tra 14:15–14:36 +07
+  (`deploy-monitor-v3-20261213.log`). Chưa xác minh build/runtime log
+  và cấu hình nguồn của service Railway vì chưa đăng nhập dashboard.
+- Việc cần làm ngay khi có đăng nhập Railway: mở project
+  `overflowing-possibility` / service `mekong-ai-director`, kiểm tra
+  Source repo + branch `main`, deployment gần nhất + build/runtime
+  log, volume `/data`, tên biến mật khẩu; nếu auto-deploy tắt hoặc
+  deployment lỗi, kích hoạt deploy commit `88d79d47…`; chờ
+  `/api/health` trả app DUY NGUYỄN + downloader/demucs status; sau đó
+  nghiệm thu iPhone, Reels 10 phút, Demucs giọng thật. Không deploy
+  production chính thức khi chưa được sếp duyệt bàn giao.

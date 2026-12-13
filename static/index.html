@@ -4,31 +4,32 @@
 <title>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</title>
 <style>
 :root{--bg:#171310;--card:#241d18;--line:#4a3a2c;--txt:#f5ead9;--mut:#c9b299;--acc:#e8a33d;--ok:#58b368;--bad:#e05d4f}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+*{box-sizing:border-box}html,body{width:100%;max-width:100%;overflow-x:hidden}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
 header{padding:calc(18px + env(safe-area-inset-top)) 16px 8px}h1{font-size:20px;margin:0;letter-spacing:.5px}
-.sub{color:var(--mut);font-size:14px;margin-top:4px;line-height:1.45}
-main{max-width:960px;margin:auto;padding:12px 16px calc(48px + env(safe-area-inset-bottom))}
+.sub{color:var(--mut);font-size:14px;margin-top:4px;line-height:1.45;overflow-wrap:anywhere}
+main{width:100%;max-width:960px;margin:auto;padding:12px 16px calc(48px + env(safe-area-inset-bottom))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
 label{font-size:14px;color:var(--mut);display:block;margin:10px 0 5px}
-input,select,button{font-size:17px;border-radius:12px;border:1px solid var(--line);background:#171310;color:var(--txt);padding:12px;width:100%;min-height:52px}
+input,select,button{min-width:0;max-width:100%;font-size:17px;border-radius:12px;border:1px solid var(--line);background:#171310;color:var(--txt);padding:12px;width:100%;min-height:52px}
 button{background:var(--acc);color:#1d1408;font-weight:800;border:0;cursor:pointer;width:auto;padding:13px 20px;min-height:52px;touch-action:manipulation}
 #runBtn,#uploadBtn{width:100%;font-size:18px;min-height:58px;margin-top:10px}
 a.dl{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:12px 18px;
  background:var(--acc);color:#1d1408!important;border-radius:12px;text-decoration:none;font-size:16px}
 button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
-button.danger{background:var(--bad);color:#fff}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+button.danger{background:var(--bad);color:#fff}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px;max-width:100%}
 .file{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;background:#1d1712}
 .file b{flex:1;word-break:break-all;font-size:14px}.file small{color:var(--mut)}
-video,audio{width:100%;max-height:52vh;background:#000;border-radius:10px}
+img{max-width:100%;height:auto}video,audio{width:100%;max-width:100%;max-height:52vh;background:#000;border-radius:10px}
 #timeline{display:flex;gap:3px;min-height:56px;margin:10px 0;overflow:hidden;border-radius:8px}
 .clip{background:linear-gradient(180deg,#8a5a24,#5d3c17);border:1px solid var(--acc);border-radius:6px;
  padding:8px 4px;font-size:12px;text-align:center;overflow:hidden;cursor:grab;min-width:48px;position:relative}
 .clip.sel{outline:2px solid #fff}.bar{height:14px;background:#171310;border-radius:6px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
-.err{color:var(--bad);white-space:pre-wrap}.ok{color:var(--ok)}
+.err{color:var(--bad);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%}.ok{color:var(--ok)}
 .file button,.file a.dl{flex:1}
-@media(max-width:640px){h1{font-size:17px}button,a.dl{width:100%}.file{flex-wrap:wrap}
- .row>*{min-width:100%}main{padding-left:12px;padding-right:12px}}
+@media(max-width:640px){h1{font-size:17px}header,main{width:100%;max-width:100%}button,a.dl{width:100%}.file{flex-wrap:wrap}
+ .row{flex-direction:column}.row>*{min-width:0;width:100%;flex:none}main{padding-left:12px;padding-right:12px}
+ .card{width:100%;max-width:100%}}
 </style></head><body>
 <header><h1>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</h1>
 <div class="sub">Hậu kỳ video &amp; âm thanh · Preset mặc định Facebook Reels HD 1080×1920 · Đăng nhập một lần, nhớ 30 ngày trên iPhone</div>
