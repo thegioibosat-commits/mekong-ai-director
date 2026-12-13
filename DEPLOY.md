@@ -78,3 +78,21 @@ con thoát ngay sau xử lý để giải phóng RAM.
 - File tạm tự xóa sau tác vụ; retention 14 ngày + trần 4 GB dữ liệu
   (xóa cũ nhất trước, không xóa file của tác vụ đang chạy/chờ).
 - Healthcheck nhẹ, không import torch.
+
+## Bản deploy nhẹ v2 (13/12/2026)
+
+Commit đầu `131a8479` đẩy lúc ~12:43 nhưng theo dõi công khai 46 lượt tới
+13:08 vẫn thấy app cũ phục vụ (302 `/login`, `/api/health` 401). Giả thuyết:
+Dockerfile nặng (cài torch + demucs + tải model lúc build) build lỗi/quá lâu,
+hoặc service Railway không tự deploy từ GitHub `main`. Chưa có quyền dashboard
+Railway nên chưa đọc được log build.
+
+v2 bỏ hẳn torch/demucs/model khỏi image: chỉ `python:3.12-slim` + ffmpeg,
+build nhanh, hậu kỳ hoạt động ngay. Demucs cài lười lần đầu bấm tách giọng
+vào volume bền `DATA_DIR/.venv-demucs` (tiến trình con trong chính tác vụ
+Demucs, có tiến độ/hủy/timeout 1800s, hàng đợi vẫn 1 tác vụ), model cache
+tại `DATA_DIR/.cache/torch`, lần sau dùng lại kể cả sau restart. Trạng thái
+trung thực qua `/api/health`: `available` / `installing` / `not_installed`.
+Đăng nhập cookie 30 ngày bằng `STUDIO_PASSWORD` hoặc `DIRECTOR_PASSWORD`
+dự phòng. Nếu v2 vẫn không xuất hiện sau push, đó là bằng chứng lỗi phía
+Railway (trigger/build) và cần log trong dashboard để xử lý tiếp.

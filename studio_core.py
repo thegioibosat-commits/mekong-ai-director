@@ -123,18 +123,36 @@ def extract_audio(src, dst, progress_cb=None, cancel_event=None):
                _dur(src), progress_cb, cancel_event)
     return [dst]
 
-# 3. Demucs: chỉ chạy khi có thật; không có thì báo rõ, không giả lập kết quả.
-# Nhận diện KHÔNG import torch (health phải nhẹ, mô hình chỉ nạp vào RAM khi
-# người dùng bấm tách giọng, trong tiến trình con riêng và thoát ngay sau đó).
+# 3. Demucs: cài lười (lazy) — image deploy nhẹ không chứa torch.
+# Lần đầu bấm tách giọng mới cài vào volume bền DATA_DIR/.venv-demucs trong
+# tiến trình con (có tiến độ, hủy được, timeout); các lần sau dùng lại.
+# Hậu kỳ FFmpeg hoạt động đầy đủ trước/trong khi Demucs đang cài.
+# Nhận diện KHÔNG import torch (health nhẹ, mô hình chỉ nạp RAM khi tách).
 _DEMUCS_CACHE = None
+_DEMUCS_INSTALLING = False
+_DEMUCS_INSTALL_LOCK = threading.Lock()
+_DEMUCS_SPECS = ["torch==2.5.1+cpu", "torchaudio==2.5.1+cpu", "demucs==4.0.1"]
+
+def _data_dir():
+    root = Path(__file__).resolve().parent
+    return Path(os.environ.get("DATA_DIR") or os.environ.get("STUDIO_DATA_DIR")
+                or (root / "data"))
+
+def _demucs_venv_dir():
+    override = os.environ.get("STUDIO_DEMUCS_VENV_DIR", "").strip()
+    return Path(override) if override else _data_dir() / ".venv-demucs"
 
 def demucs_executable():
-    """Tìm demucs: biến môi trường > venv cạnh app > PATH. Không import torch."""
+    """Tìm demucs: biến môi trường > venv cạnh app (local) > venv trên
+    volume DATA_DIR > PATH. Không import torch."""
+    if os.environ.get("STUDIO_DEMUCS_FORCE_MISSING") == "1":
+        return None
     env_bin = os.environ.get("STUDIO_DEMUCS_BIN", "").strip()
     if env_bin and Path(env_bin).exists():
         return env_bin
     here = Path(__file__).resolve().parent
     for cand in (here / ".venv-demucs" / "bin" / "demucs",
+                 _demucs_venv_dir() / "bin" / "demucs",
                  here / ".venv" / "bin" / "demucs"):
         if cand.exists():
             return str(cand)
@@ -145,31 +163,116 @@ def _demucs_model_cached():
     roots = []
     if os.environ.get("TORCH_HOME"):
         roots.append(Path(os.environ["TORCH_HOME"]))
-    roots += [Path.home() / ".cache" / "torch", Path("/app/.cache/torch")]
+    roots += [_data_dir() / ".cache" / "torch",
+              Path.home() / ".cache" / "torch", Path("/app/.cache/torch")]
     return any(any((r / "hub" / "checkpoints").glob("*.th"))
                for r in roots if (r / "hub" / "checkpoints").is_dir())
 
 def demucs_status(refresh=False):
     global _DEMUCS_CACHE
-    if _DEMUCS_CACHE is not None and not refresh:
+    if _DEMUCS_CACHE is not None and not refresh and not _DEMUCS_INSTALLING:
         return dict(_DEMUCS_CACHE)
     exe = demucs_executable()
+    state = "available" if exe else ("installing" if _DEMUCS_INSTALLING
+                                     else "not_installed")
     _DEMUCS_CACHE = {
-        "available": bool(exe), "detail": exe or "",
+        "available": bool(exe), "installing": _DEMUCS_INSTALLING,
+        "state": state, "detail": exe or "",
         "model_cached": bool(exe) and _demucs_model_cached(),
         "model": os.environ.get("STUDIO_DEMUCS_MODEL", "htdemucs"),
         "message": ("Demucs sẵn sàng (chỉ nạp mô hình khi bạn yêu cầu, "
                     "giới hạn luồng CPU, giải phóng RAM ngay sau xử lý)."
                     if exe else
-                    "Demucs/torch chưa cài trong máy này nên chưa tách giọng bằng AI được. "
-                    "Bản triển khai Docker đã cài sẵn Demucs; hoặc cài vào .venv-demucs "
-                    "cạnh app rồi bấm lại, không cần sửa giao diện.")}
+                    "Đang cài Demucs lần đầu vào bộ nhớ bền của tool… "
+                    "các chức năng hậu kỳ khác vẫn dùng bình thường."
+                    if _DEMUCS_INSTALLING else
+                    "Demucs chưa cài; lần đầu bấm tách giọng, tool sẽ tự cài "
+                    "vào bộ nhớ bền (mất vài phút, chỉ một lần), hậu kỳ "
+                    "FFmpeg vẫn dùng ngay không phải chờ.")}
     return dict(_DEMUCS_CACHE)
 
+def _run_stream(cmd, env, progress_cb, cancel_event, timeout, lo, hi, label):
+    """Chạy lệnh con, báo tiến độ lo..hi theo dòng output, hủy/timeout giết
+    cả process group. Trả list dòng cuối; lỗi -> RuntimeError kèm đuôi log."""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, env=env,
+                            start_new_session=True)
+    lines, deadline, n = [], time.time() + timeout, 0
+    try:
+        for line in proc.stdout:
+            n += 1
+            lines.append(line.rstrip())
+            if len(lines) > 200:
+                lines.pop(0)
+            if progress_cb:
+                progress_cb(min(hi, lo + int((hi - lo) * min(1.0, n / 120))))
+            if cancel_event is not None and cancel_event.is_set():
+                try: os.killpg(proc.pid, signal.SIGTERM)
+                except Exception: pass
+                raise JobCancelled(f"Đã hủy {label} theo yêu cầu.")
+            if time.time() > deadline:
+                try: os.killpg(proc.pid, signal.SIGKILL)
+                except Exception: pass
+                raise RuntimeError(f"{label} quá thời gian chờ ({timeout}s), "
+                                   "bấm lại để thử tiếp.")
+        proc.wait(timeout=max(1, deadline - time.time()))
+    except subprocess.TimeoutExpired:
+        try: os.killpg(proc.pid, signal.SIGKILL)
+        except Exception: pass
+        raise RuntimeError(f"{label} quá thời gian chờ ({timeout}s), bấm lại để thử tiếp.")
+    if proc.returncode != 0:
+        raise RuntimeError(f"{label} lỗi: " + "\n".join(lines[-12:]))
+    return lines
+
+def ensure_demucs(progress_cb=None, cancel_event=None):
+    """Trả đường dẫn demucs; chưa có thì cài lười vào DATA_DIR/.venv-demucs.
+    Chỉ chạy trong tác vụ Demucs (hàng đợi 1 tác vụ), không chặn hậu kỳ."""
+    global _DEMUCS_INSTALLING
+    exe = demucs_executable()
+    if exe:
+        return exe, False
+    with _DEMUCS_INSTALL_LOCK:
+        exe = demucs_executable()
+        if exe:
+            return exe, False
+        venv = _demucs_venv_dir()
+        timeout = int(os.environ.get("STUDIO_DEMUCS_INSTALL_TIMEOUT", "1800"))
+        env = dict(os.environ, PIP_NO_CACHE_DIR="1",
+                   PIP_DISABLE_PIP_VERSION_CHECK="1",
+                   HOME=str(_data_dir()), CUDA_VISIBLE_DEVICES="")
+        _DEMUCS_INSTALLING = True
+        demucs_status(refresh=True)
+        try:
+            venv.parent.mkdir(parents=True, exist_ok=True)
+            if progress_cb: progress_cb(2)
+            if not (venv / "bin" / "python").exists():
+                _run_stream([os.environ.get("STUDIO_PYTHON", "python3"),
+                             "-m", "venv", str(venv)], env, progress_cb,
+                            cancel_event, 300, 2, 8, "Tạo môi trường Demucs")
+            req = Path(__file__).resolve().parent / "requirements-demucs.txt"
+            pip_cmd = [str(venv / "bin" / "pip"), "install", "--no-cache-dir",
+                       "--timeout", "120", "--retries", "5"]
+            if req.exists():
+                pip_cmd += ["-r", str(req)]
+            else:
+                pip_cmd += ["--extra-index-url",
+                            "https://download.pytorch.org/whl/cpu"] + _DEMUCS_SPECS
+            _run_stream(pip_cmd, env, progress_cb, cancel_event, timeout,
+                        8, 68, "Cài Demucs lần đầu")
+            exe = demucs_executable()
+            if not exe:
+                raise DemucsUnavailable(
+                    "Cài Demucs xong nhưng không thấy chương trình demucs; "
+                    "bấm lại để thử tiếp.")
+            if progress_cb: progress_cb(70)
+            return exe, True
+        finally:
+            _DEMUCS_INSTALLING = False
+            demucs_status(refresh=True)
+
 def separate_demucs(src, out_dir, progress_cb=None, cancel_event=None):
-    st = demucs_status()
-    if not st["available"]:
-        raise DemucsUnavailable(st["message"])
+    exe, installed_now = ensure_demucs(progress_cb, cancel_event)
+    st = demucs_status(refresh=True)
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     # Giới hạn tài nguyên: ít luồng, CPU, segment ngắn để giảm RAM đỉnh,
     # ưu tiên thấp (nice) để không tranh CPU với dịch vụ khác.
@@ -177,7 +280,12 @@ def separate_demucs(src, out_dir, progress_cb=None, cancel_event=None):
     env = dict(os.environ, OMP_NUM_THREADS=threads, MKL_NUM_THREADS=threads,
                TORCH_NUM_THREADS=threads, CUDA_VISIBLE_DEVICES="",
                TOKENIZERS_PARALLELISM="false")
-    cmd = [st["detail"], "-n", st["model"], "--two-stems=vocals", "-d", "cpu",
+    # Venv trên volume: model cache cũng nằm trên volume để dùng lại sau
+    # restart. Venv cạnh app (local): giữ cache mặc định đã có sẵn.
+    if str(_demucs_venv_dir()) in exe:
+        env["HOME"] = str(_data_dir())
+        env["TORCH_HOME"] = str(_data_dir() / ".cache" / "torch")
+    cmd = [exe, "-n", st["model"], "--two-stems=vocals", "-d", "cpu",
            "--segment", os.environ.get("STUDIO_DEMUCS_SEGMENT", "7"),
            "--overlap", os.environ.get("STUDIO_DEMUCS_OVERLAP", "0.1"),
            "-j", "0", "--mp3", "--mp3-bitrate", "320",
@@ -185,7 +293,8 @@ def separate_demucs(src, out_dir, progress_cb=None, cancel_event=None):
     nice = shutil.which("nice")
     if nice:
         cmd = [nice, "-n", "10"] + cmd
-    if progress_cb: progress_cb(5)
+    lo = 70 if installed_now else 5
+    if progress_cb: progress_cb(lo)
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, env=env, start_new_session=True)
     lines = []
@@ -196,7 +305,7 @@ def separate_demucs(src, out_dir, progress_cb=None, cancel_event=None):
             lines.pop(0)
         m = _re.search(r"(\d{1,3})%", line)
         if m and progress_cb:
-            progress_cb(max(5, min(99, int(m.group(1)))))
+            progress_cb(max(lo, min(99, lo + int((99 - lo) * int(m.group(1)) / 100))))
         if cancel_event is not None and cancel_event.is_set():
             try: os.killpg(proc.pid, signal.SIGTERM)
             except Exception: pass

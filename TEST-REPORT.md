@@ -192,3 +192,17 @@ nghe `0.0.0.0:$PORT`, healthcheck `/api/health`), `railway.json`
 Director cũ bắt buộc trước deploy, tên biến môi trường, các bước test iPhone
 và rollback. App hỗ trợ `DATA_DIR=/data`, retention/trần dung lượng tự dọn,
 hàng đợi tối đa 20, chạy 1 tác vụ/lúc.
+
+## Deploy nhẹ v2 + Demucs cài lười (13/12/2026)
+
+- Dockerfile v2: `python:3.12-slim` + ffmpeg, không torch/demucs/model lúc
+  build; `DATA_DIR=/data`, healthcheck `/api/health`.
+- Demucs cài lười vào `DATA_DIR/.venv-demucs` ở lần tách đầu tiên (tiến độ,
+  hủy, timeout), model cache `DATA_DIR/.cache/torch`; venv cạnh app (local)
+  vẫn được nhận diện trước. Trạng thái: available/installing/not_installed.
+- Test local: `py_compile` đạt; health 200 với Demucs available + model_cached
+  (venv local có thật); mô phỏng thiếu venv bằng `STUDIO_DEMUCS_FORCE_MISSING=1`
+  cho `not_installed` trung thực, không xóa venv thật; smoke tách MP3 từ video
+  3s ra MP3 3,02s 320 kbps; trang chủ 200.
+- Chưa nghiệm thu Demucs/iPhone trên Railway cho tới khi bản mới thật sự
+  xuất hiện trên đường dẫn trực tuyến.
