@@ -75,6 +75,11 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 .badge.wait{background:#f7e3ba;color:#7a4a08}.badge.grey{background:#eee;color:#555}
 .postvid{border:3px solid transparent;border-radius:14px;padding:2px;background:none}
 .postvid.sel{border-color:var(--acc)}
+.connectbox{width:100%}
+.connectbtns{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.connectbtns a.dl{width:100%;min-height:56px;font-size:17px;text-align:center}
+.connectsteps{margin:8px 0 0;padding-left:22px;color:var(--mut);font-size:15px;line-height:1.55}
+.connectsteps li{overflow-wrap:anywhere}
 textarea{width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px}
 </style></head><body>
 <header><h1>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</h1>
@@ -565,13 +570,26 @@ function aiContinue(){lastFrame();
 // ---- Đăng bài 5 nền tảng ----
 let postConns=[],postList=[],selectedPostVideo=null,selectedPostPhotos=[];
 const PLAT_LABEL={facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",instagram:"Instagram",zalo:"Zalo"};
+const RAILWAY_VARS_URL="https://railway.com/project/34a663fc-077e-4ddd-9cdc-8b5440de2f5d/service/7052217a-fb3f-482f-9807-37ea3e01ecd6/variables?environmentId=eeec443b-33c4-4227-840a-1f3c613af9d1";
+const CONNECT_INFO={
+ facebook:{url:"https://business.facebook.com/",steps:["Bấm nút Kết nối Facebook, đăng nhập đúng tài khoản quản lý Fanpage.","Kiểm tra Fanpage muốn đăng Reels đã hiện trong Meta Business.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin Fanpage vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
+ instagram:{url:"https://www.instagram.com/accounts/login/",steps:["Bấm nút Kết nối Instagram, đăng nhập tài khoản Instagram muốn đăng Reels.","Đảm bảo tài khoản là Business/Creator và đã nối với Fanpage Facebook.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin Instagram vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
+ youtube:{url:"https://studio.youtube.com/",steps:["Bấm nút Kết nối YouTube, đăng nhập Google đúng kênh muốn đăng Shorts/video.","Kiểm tra đúng tên kênh trong YouTube Studio.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin kênh YouTube vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
+ tiktok:{url:"https://www.tiktok.com/login",steps:["Bấm nút Kết nối TikTok, đăng nhập đúng tài khoản TikTok muốn đăng.","TikTok cần app đăng bài được duyệt thì tool mới đăng tự động được.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin TikTok vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
+ zalo:{url:"https://chat.zalo.me/",steps:["Bấm nút Kết nối Zalo để mở Zalo Web.","Quét mã QR bằng Zalo trên điện thoại để đăng nhập.","Zalo chưa cho tool đăng bài tự động chính thức, tool sẽ báo rõ và không giả đã đăng."]}};
 function postBadge(st){const m={queued:["wait","Chờ đăng"],posting:["wait","Đang đăng"],done:["ok","Đã đăng"],failed:["err","Lỗi"],cancelled:["grey","Huỷ"]};
  const x=m[st]||["grey",st];return `<span class="badge ${x[0]}">${x[1]}</span>`}
 async function loadPosts(){try{const d=await api("/api/posts");
  postConns=d.connections||[];postList=d.posts||[];
- $("postConnections").innerHTML=postConns.map(c=>`<div class="platrow"><div style="flex:1">
+ $("postConnections").innerHTML=postConns.map(c=>{const ci=CONNECT_INFO[c.id]||{};return `<div class="platrow"><div class="connectbox">
   <b>${esc(c.label)}</b> ${c.connected?'<span class="badge ok">Đã kết nối</span>':'<span class="badge err">'+esc(c.status)+'</span>'}
-  ${c.connected?"":`<br><small>${esc(c.guide)}</small>`}</div></div>`).join("");
+  ${c.connected?"":`<br><small>${esc(c.guide)}</small>
+  <ol class="connectsteps">${(ci.steps||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+  <div class="connectbtns">
+  <a class="dl" href="${esc(ci.url||"#")}" target="_blank" rel="noopener">Kết nối ${esc(c.label)}</a>
+  <a class="dl secondary" href="${RAILWAY_VARS_URL}" target="_blank" rel="noopener">Mở trang điền thông tin kết nối</a>
+  </div>
+  <small>Không nhập mật khẩu vào tool. Chỉ đăng nhập trên trang chính thức của ${esc(c.label)}.</small>`}</div></div>`}).join("");
  $("postPlatforms").innerHTML=postConns.map(c=>`<label class="platrow">
   <input type="checkbox" class="postPlat" value="${c.id}" ${c.connected?"checked":""}>
   <span style="flex:1"><b>${esc(c.label)}</b><br><small>${c.connected?"Đã kết nối":esc(c.status)}</small></span></label>`).join("");
