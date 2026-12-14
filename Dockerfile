@@ -30,7 +30,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY app.py studio_core.py downloader.py run.sh requirements-demucs.txt requirements-downloader.txt ./
+COPY app.py studio_core.py downloader.py publisher.py run.sh requirements-demucs.txt requirements-downloader.txt ./
 # yt-dlp nhẹ (~vài MB) cho module tải video công khai; cập nhật định kỳ vì
 # nền tảng thay đổi thường xuyên. Demucs vẫn cài lười, không vào image.
 RUN pip install --no-cache-dir -r requirements-downloader.txt
