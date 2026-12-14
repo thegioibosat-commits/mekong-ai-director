@@ -47,7 +47,7 @@ button.delbtn.small{min-height:44px;padding:8px 10px;font-size:14px;width:100%}
 .strip figure{margin:0;flex:0 0 72px;text-align:center}
 .strip img,.strip .audiobox{width:72px;height:104px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block;background:#f1e3c8}
 .strip .audiobox{display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--brown)}
-.strip figcaption{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:72px}
+.strip figcaption{font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:72px}
 img{max-width:100%;height:auto}video,audio{width:100%;max-width:100%;max-height:52vh;background:#000;border-radius:14px}
 #timeline{display:flex;gap:4px;min-height:92px;margin:10px 0;overflow:hidden;border-radius:12px}
 .clip{background:linear-gradient(180deg,#f3d9a4,#e8bd72);background-size:cover;background-position:center;border:1px solid var(--acc);color:#fff;border-radius:10px;padding:8px 4px;font-size:12px;font-weight:700;text-align:center;overflow:hidden;cursor:grab;min-width:56px;min-height:84px;position:relative;text-shadow:0 1px 5px rgba(0,0,0,.85)}
@@ -58,7 +58,7 @@ img{max-width:100%;height:auto}video,audio{width:100%;max-width:100%;max-height:
 .ok{color:var(--ok);font-weight:700;overflow-wrap:anywhere}
 .file button,.file a.dl{flex:1}
 nav.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px rgba(90,52,24,.12)}
-nav.bottomnav a{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--brown);text-decoration:none;font-size:12px;font-weight:700;border-radius:12px;padding:4px 1px;white-space:nowrap}
+nav.bottomnav a{flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--brown);text-decoration:none;font-size:12px;font-weight:700;border-radius:12px;padding:4px 1px;white-space:nowrap}
 .sheet{position:fixed;inset:0;z-index:90;background:rgba(60,38,12,.45);display:flex;align-items:flex-end;justify-content:center}
 .sheetbox{background:#FFF7E8;width:100%;max-width:640px;max-height:86dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 .sheetbox h3{margin-top:0}
@@ -68,6 +68,14 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 @media(max-width:640px){h1{font-size:19px}header,main{width:100%;max-width:100%}button,a.dl{width:100%}
  .row{flex-direction:column}.row>*{min-width:0;width:100%;flex:none}
  main{padding-left:12px;padding-right:12px}.card{width:100%;max-width:100%;padding:16px 14px}}
+.platrow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
+.platrow input[type=checkbox]{width:28px;height:28px;flex:0 0 auto}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800}
+.badge.ok{background:#e2f4e8;color:#177245}.badge.err{background:#fde8e5;color:#b3261e}
+.badge.wait{background:#f7e3ba;color:#7a4a08}.badge.grey{background:#eee;color:#555}
+.postvid{border:3px solid transparent;border-radius:14px;padding:2px;background:none}
+.postvid.sel{border-color:var(--acc)}
+textarea{width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px}
 </style></head><body>
 <header><h1>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</h1>
 <div class="sub">Hậu kỳ video &amp; âm thanh · Preset mặc định Facebook Reels HD 1080×1920 · Đăng nhập một lần, nhớ 30 ngày trên iPhone</div>
@@ -155,6 +163,40 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 
 <section class="card" id="sec-history"><h3>6. Lịch sử dự án</h3><div id="history"></div>
 <p><button class="ghost" id="cleanBtn">Dọn file tạm</button></p></section>
+
+<section class="card" id="sec-post"><h3>7. Đăng bài 5 nền tảng</h3>
+<div class="sub">Chọn một video, viết tiêu đề/nội dung, bật nền tảng muốn đăng, đăng ngay hoặc hẹn giờ (giờ Việt Nam). Nền tảng chưa kết nối sẽ báo lỗi rõ ràng, không giả đã đăng.</div>
+<div id="postConnections"></div>
+<h4>Chọn video hoặc ảnh (nhiều ảnh được, không trộn video với ảnh)</h4>
+<input type="file" id="postPicker" multiple accept="video/*,image/*">
+<button id="postUploadBtn" class="ghost" style="width:100%;min-height:52px;margin-top:8px">Tải video / ảnh mới lên để đăng</button>
+<div id="postVideos" class="strip"></div>
+<div id="postPreview"></div>
+<label>Tiêu đề</label><input id="postTitle" placeholder="Tiêu đề video">
+<label>Nội dung / mô tả</label><textarea id="postCaption" rows="3" placeholder="Viết nội dung bài đăng…"></textarea>
+<label>Hashtag</label><input id="postHashtags" placeholder="#mekong #reels">
+<label>Định dạng đăng</label><select id="postFormat">
+<option value="reels" selected>Reels / Shorts dọc 9:16 (Facebook Reels · Instagram Reels · YouTube Shorts · TikTok)</option>
+<option value="video">Video thường</option>
+<option value="photo">Ảnh (Facebook nhiều ảnh · Instagram carousel · TikTok photo)</option>
+<option value="story">Story Instagram (1 ảnh)</option></select>
+<div id="postFormatWarn"></div>
+<label>Quyền riêng tư</label><select id="postPrivacy"><option value="public">Công khai</option><option value="unlisted">Không công khai (YouTube)</option><option value="private">Riêng tư</option></select>
+<h4>Nền tảng đăng</h4>
+<div id="postPlatforms"></div>
+<details><summary>Tuỳ chỉnh riêng từng nền tảng</summary>
+<label>Tiêu đề YouTube riêng</label><input id="postYtTitle" placeholder="Trống = dùng tiêu đề chung">
+<label>Nội dung Facebook riêng</label><textarea id="postFbCaption" rows="2"></textarea>
+<label>Nội dung TikTok riêng</label><textarea id="postTtCaption" rows="2"></textarea>
+<label>Nội dung Instagram riêng</label><textarea id="postIgCaption" rows="2"></textarea>
+</details>
+<label>Thời gian đăng</label>
+<select id="postWhen"><option value="now">Đăng ngay</option><option value="schedule">Hẹn giờ đăng</option></select>
+<input type="datetime-local" id="postTime" style="margin-top:8px">
+<button id="postBtn" class="primary" style="width:100%;min-height:58px;margin-top:10px">Đăng / Hẹn đăng</button>
+<span id="postMsg"></span>
+<h4>Hàng đợi đăng bài</h4>
+<div id="postQueue"></div></section>
 </main>
 <nav class="bottomnav" aria-label="Điều hướng chính">
 <a href="#sec-upload"><span>⬆</span>Tải lên</a>
@@ -163,6 +205,7 @@ nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--
 <a href="#sec-process"><span>✂</span>Xử lý</a>
 <a href="#sec-mp3"><span>♪</span>Kho MP3</a>
 <a href="#sec-history"><span>☰</span>Lịch sử</a>
+<a href="#sec-post"><span>🚀</span>Đăng bài</a>
 </nav>
 <script>
 const $=id=>document.getElementById(id);
@@ -251,7 +294,7 @@ async function loadHealth(){try{const h=await api("/api/health");
 async function loadFiles(){const d=await api("/api/files");uploads=d.uploads;outputs=d.outputs;
  order=order.filter(id=>[...uploads,...outputs].some(f=>f.id===id));
  if(!order.length)order=uploads.map(f=>f.id);
- renderFiles();renderOrder();loadHistory()}
+ renderFiles();renderOrder();loadHistory();if(window.renderPostVideos)renderPostVideos()}
 function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.height:"",p.duration?fmt(p.duration):"",
  (f.size/1048576).toFixed(2)+" MB"].filter(Boolean).join(" · ");
  const isVid=!!p.has_video, orig=f.variant==="original";
@@ -518,8 +561,123 @@ function lastFrame(){if(!order.length){alert("Hãy tải file lên trước.");r
  alert("Đã đặt trích khung hình cuối"+(d?" tại giây "+$("p_at").value:"")+". Bấm Bắt đầu xử lý để lấy ảnh khung cuối.")}
 function aiContinue(){lastFrame();
  alert("Nối cảnh AI: sau khi trích khung hình cuối, tải ảnh đó về và dùng làm khung hình đầu (start frame) trong Google Flow / Mekong để tạo cảnh tiếp nối. Tool không tự tạo AI và không tiêu credit.")}
+
+// ---- Đăng bài 5 nền tảng ----
+let postConns=[],postList=[],selectedPostVideo=null,selectedPostPhotos=[];
+const PLAT_LABEL={facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",instagram:"Instagram",zalo:"Zalo"};
+function postBadge(st){const m={queued:["wait","Chờ đăng"],posting:["wait","Đang đăng"],done:["ok","Đã đăng"],failed:["err","Lỗi"],cancelled:["grey","Huỷ"]};
+ const x=m[st]||["grey",st];return `<span class="badge ${x[0]}">${x[1]}</span>`}
+async function loadPosts(){try{const d=await api("/api/posts");
+ postConns=d.connections||[];postList=d.posts||[];
+ $("postConnections").innerHTML=postConns.map(c=>`<div class="platrow"><div style="flex:1">
+  <b>${esc(c.label)}</b> ${c.connected?'<span class="badge ok">Đã kết nối</span>':'<span class="badge err">'+esc(c.status)+'</span>'}
+  ${c.connected?"":`<br><small>${esc(c.guide)}</small>`}</div></div>`).join("");
+ $("postPlatforms").innerHTML=postConns.map(c=>`<label class="platrow">
+  <input type="checkbox" class="postPlat" value="${c.id}" ${c.connected?"checked":""}>
+  <span style="flex:1"><b>${esc(c.label)}</b><br><small>${c.connected?"Đã kết nối":esc(c.status)}</small></span></label>`).join("");
+ renderPostVideos();renderPostQueue();
+}catch(e){$("postConnections").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}}
+function renderPostVideos(){const vids=[...outputs,...uploads].filter(f=>f.probe?.has_video||/\.(jpe?g|png|webp)$/i.test(f.name));
+ if(selectedPostVideo&&!vids.some(f=>f.id===selectedPostVideo))selectedPostVideo=null;
+ if(!selectedPostVideo&&vids.length)selectedPostVideo=vids[0].id;
+ $("postVideos").innerHTML=vids.map(f=>`<button type="button" class="postvid ${(f.id===selectedPostVideo||selectedPostPhotos.includes(f.id))?"sel":""}"
+  onclick="selectPostVideo('${f.id}')" aria-label="Chọn ${dispName(f)}">
+  ${f.thumb_url?`<img loading="lazy" src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}" style="width:84px;height:120px;object-fit:cover;border-radius:10px">`:"▶"}
+  <br><small>${dispName(f)}<br>${fmt(f.probe?.duration)}</small></button>`).join("")
+  ||"<span class='sub'>Chưa có video. Tải video lên ở mục 1 hoặc tải mới ngay tại đây.</span>";
+ const f=vids.find(x=>x.id===selectedPostVideo);
+ const photos=selectedPostPhotos.map(id=>vids.find(x=>x.id===id)).filter(Boolean);
+ $("postPreview").innerHTML=photos.length?photos.map(x=>`<img src="${esc(x.url)}" alt="Ảnh đã chọn" style="width:31%;border-radius:10px;margin:2px">`).join("")
+  :f?`<video controls playsinline preload="metadata" ${f.thumb_url?`poster="${esc(f.thumb_url)}"`:""}
+  src="${esc(f.url)}" style="width:100%;max-height:420px;border-radius:14px;background:#000"></video>`:"";
+ if(f&&!$("postTitle").value)$("postTitle").value=f.display_name||"";
+ const w=f?.probe?.width||0,h=f?.probe?.height||0,dur=f?.probe?.duration||0;
+ const notVertical=w&&h&&(w/h>0.65), tooLong=dur>180;
+ $("postFormatWarn").innerHTML=(f&&(notVertical||tooLong))?
+  `<div class="platrow"><span style="flex:1"><b class="err">Video chưa hợp Reels:</b>
+   ${notVertical?`khung ${w}×${h} chưa dọc 9:16. `:""}${tooLong?`dài ${fmt(dur)}, Reels/Shorts nên dưới 3 phút. `:""}
+   </span><button class="primary" onclick="cropForReels()">Cắt 9:16 ngay</button></div>`:""}
+async function cropForReels(){if(!selectedPostVideo)return;
+ $("postMsg").textContent="Đang cắt khung dọc 9:16…";
+ try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({type:"crop",inputs:[selectedPostVideo],params:{ratio:"9:16"}})});
+  const timer=setInterval(async()=>{try{const d=await api("/api/jobs/"+j.id);
+   if(d.status==="done"){clearInterval(timer);await loadFiles();
+    const out=(d.outputs||[]).find(o=>o.variant!=="original")||(d.outputs||[])[0];
+    if(out)selectedPostVideo=out.id;renderPostVideos();
+    $("postMsg").textContent="Đã cắt dọc 9:16, sẵn sàng đăng Reels."}
+   else if(["failed","cancelled","interrupted"].includes(d.status)){clearInterval(timer);
+    $("postMsg").innerHTML="<span class='err'>Cắt 9:16 lỗi: "+esc(d.error||d.status)+"</span>"}}
+  catch(e){clearInterval(timer);alert(e.message)}},2000);
+ }catch(e){alert(e.message)}}
+function selectPostVideo(id){const f=[...outputs,...uploads].find(x=>x.id===id);
+ const isImg=f&&/\.(jpe?g|png|webp)$/i.test(f.name);
+ if(isImg){selectedPostVideo=null;
+  selectedPostPhotos=selectedPostPhotos.includes(id)?selectedPostPhotos.filter(x=>x!==id):[...selectedPostPhotos,id];
+  if(selectedPostPhotos.length&&!["photo","story"].includes($("postFormat").value))$("postFormat").value="photo";
+ }else{selectedPostPhotos=[];selectedPostVideo=id;
+  if(["photo","story"].includes($("postFormat").value))$("postFormat").value="reels"}
+ renderPostVideos()}
+function renderPostQueue(){
+ $("postQueue").innerHTML=postList.map(p=>`<div class="file"><div class="filerow">
+  ${p.thumb_url?`<img loading="lazy" src="${esc(p.thumb_url)}" alt="Hình video" style="width:72px;height:100px;object-fit:cover;border-radius:10px">`:'<div class="thumbwrap audio"><span>▶</span>Video</div>'}
+  <div class="fileinfo"><b>${esc(p.title||p.display_name||"Video")}</b>
+  <small>${new Date(p.schedule_at*1000).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}</small>
+  ${postBadge(p.status)}</div></div>
+  ${p.platforms.map(pl=>{const r=p.results?.[pl]||{};return `<div class="platrow"><span style="flex:1">
+   <b>${PLAT_LABEL[pl]||pl}${p.format!=="video"?" Reels":""}</b> ${r.status==="done"&&p.format!=="video"?'<span class="badge ok">Đã đăng Reels</span>':postBadge(r.status||"queued")}
+   ${r.url?`<br><a href="${esc(r.url)}" target="_blank" rel="noopener">Mở bài đã đăng</a>`:""}
+   ${r.error?`<br><small class="err">${esc(r.error)}</small>`:""}</span></div>`}).join("")}
+  <div class="filebtns">
+  ${p.status==="queued"?`<button class="ghost" onclick="postAction('${p.id}','cancel')">Huỷ lịch</button>
+   <button class="ghost" onclick="reschedulePost('${p.id}')">Đổi giờ</button>`:""}
+  ${["failed","cancelled"].includes(p.status)?`<button class="primary" onclick="postAction('${p.id}','retry')">Thử đăng lại</button>
+   <button class="ghost" onclick="reschedulePost('${p.id}')">Đổi giờ</button>`:""}
+  ${p.status!=="posting"?`<button type="button" class="delbtn" onclick="deletePost('${p.id}')">🗑 Xoá</button>`:""}
+  </div></div>`).join("")||"<p class='sub'>Chưa có bài nào trong hàng đợi.</p>"}
+async function postAction(id,action){try{await api(`/api/posts/${id}/${action}`,{method:"POST"});loadPosts()}
+ catch(e){alert(e.message)}}
+async function deletePost(id){if(!confirm("Xoá bài đăng này khỏi hàng đợi?"))return;postAction(id,"delete")}
+async function reschedulePost(id){const v=prompt("Nhập giờ đăng mới (YYYY-MM-DD HH:MM, giờ Việt Nam):");
+ if(!v)return;const t=new Date(v.replace(" ","T")+":00+07:00");
+ if(isNaN(t))return alert("Giờ chưa đúng định dạng.");
+ try{await api(`/api/posts/${id}/reschedule`,{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({schedule_at:t.getTime()/1000})});loadPosts()}catch(e){alert(e.message)}}
+$("postUploadBtn").onclick=async()=>{const files=$("postPicker").files;
+ if(!files.length)return alert("Chọn video trước đã sếp.");
+ const fd=new FormData();[...files].forEach(f=>fd.append("files",f));
+ $("postMsg").textContent="Đang tải video lên…";
+ try{const d=await api("/api/upload",{method:"POST",body:fd});
+  await loadFiles();if(d.files?.length){const imgs=d.files.filter(f=>/\.(jpe?g|png|webp)$/i.test(f.name));if(imgs.length===d.files.length){selectedPostPhotos=imgs.map(f=>f.id);selectedPostVideo=null;$('postFormat').value='photo'}else selectedPostVideo=d.files[0].id}
+  renderPostVideos();$("postMsg").textContent="Đã tải video lên."}
+ catch(e){$("postMsg").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}};
+$("postBtn").onclick=async()=>{
+ const fileIds=selectedPostPhotos.length?selectedPostPhotos:(selectedPostVideo?[selectedPostVideo]:[]);
+ if(!fileIds.length)return alert("Chưa chọn video hoặc ảnh để đăng.");
+ const platforms=[...document.querySelectorAll(".postPlat:checked")].map(x=>x.value);
+ if(!platforms.length)return alert("Chưa chọn nền tảng nào.");
+ let schedule_at=null;
+ if($("postWhen").value==="schedule"){const v=$("postTime").value;
+  if(!v)return alert("Chọn ngày giờ đăng giúp em.");
+  schedule_at=new Date(v+":00+07:00").getTime()/1000;
+  if(schedule_at<Date.now()/1000-60)return alert("Giờ đăng đã qua, chọn giờ tương lai giúp em.")}
+ const overrides={youtube:{title:$("postYtTitle").value},
+  facebook:{caption:$("postFbCaption").value},tiktok:{caption:$("postTtCaption").value},
+  instagram:{caption:$("postIgCaption").value}};
+ $("postBtn").disabled=true;$("postMsg").textContent="Đang đưa vào hàng đợi…";
+ try{await api("/api/posts",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({file_id:fileIds[0],file_ids:fileIds,title:$("postTitle").value,
+   caption:$("postCaption").value,hashtags:$("postHashtags").value,
+   privacy:$("postPrivacy").value,format:$("postFormat").value,platforms,overrides,schedule_at})});
+  $("postMsg").textContent=schedule_at?"Đã hẹn giờ đăng.":"Đã đưa vào hàng đợi, đang đăng…";
+  loadPosts();setTimeout(loadPosts,4000);setTimeout(loadPosts,12000);
+ }catch(e){$("postMsg").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}
+ $("postBtn").disabled=false};
+setInterval(()=>{if(postList.some(p=>["queued","posting"].includes(p.status)))loadPosts()},15000);
+
 document.querySelectorAll("nav.bottomnav a").forEach(a=>a.addEventListener("click",()=>{
- document.querySelectorAll("nav.bottomnav a").forEach(x=>x.classList.remove("active"));a.classList.add("active")}));
+ 
+document.querySelectorAll("nav.bottomnav a").forEach(x=>x.classList.remove("active"));a.classList.add("active")}));
 function outButtons(o){const orig=o.variant==="original";
  return orig?`<a class="dl secondary" href="${o.download_url}" download>Bản gốc</a>`
  :saveBtnHtml(o.download_url,o.name,o.probe?.has_video?"Lưu vào Ảnh":"Lưu / chia sẻ file")}
@@ -540,5 +698,5 @@ $("mp3UploadBtn").onclick=async()=>{const fs=$("mp3Picker").files;
    (bad.length?` <span class='err'>${bad.map(s=>esc(s.title)+": "+esc(s.error)).join("; ")}</span>`:"");
   loadMp3Library();
  }catch(e){$("mp3Msg").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}};
-loadHealth();loadFiles();loadMp3Library();
+loadHealth();loadFiles();loadMp3Library();loadPosts();
 </script></body></html>

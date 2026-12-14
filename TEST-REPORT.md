@@ -316,3 +316,9 @@ Production/hệ thống cũ giữ nguyên tới khi sếp duyệt bàn giao chí
 ## Nút thao tác gọn (2026-12-13)
 - Thẻ lịch sử/kết quả/tải lên/Kho MP3: nút chính (Lưu vào Ảnh / Dùng làm nhạc nền) full-width 52px; nút phụ lưới 2 cột 48px (▶ Xem · Tải file · Bản gốc · Chuyển iPhone); Xoá viền đỏ nhỏ trong lưới; Xoá cả mục này là nút chữ ở đáy thẻ; bỏ nút Xoá trùng trong cùng thẻ lịch sử.
 - Kiểm thử local: health ok, trang chủ có lưới 2 cột, probe link nội bộ bị chặn, tách MP3 từ Reel iPhone hoàn thành và tự lưu Kho MP3, JS node --check đạt.
+
+## Đăng bài 5 nền tảng + Reels + Ảnh (2026-12-14)
+- Mục 7 Đăng bài: chọn video/ảnh có hình thu nhỏ, tiêu đề/nội dung/hashtag, bật/tắt Facebook/TikTok/YouTube/Instagram/Zalo, đăng ngay hoặc hẹn giờ Asia/Ho_Chi_Minh, hàng đợi Chờ đăng/Đang đăng/Đã đăng/Lỗi/Huỷ, huỷ/đổi giờ/xoá/thử lại, lưu bền posts.json qua khởi động lại.
+- Định dạng mặc định Reels/Shorts dọc 9:16: Facebook video_reels Fanpage, Instagram media_type REELS, YouTube Shorts (#Shorts), TikTok video dọc; cảnh báo chưa dọc/quá dài + nút Cắt 9:16 ngay. Ảnh: Facebook 1/nhiều ảnh, Instagram feed/carousel/Story, TikTok photo mode cần PUBLIC_BASE_URL + tên miền đã xác minh, YouTube ảnh báo không hỗ trợ, Zalo báo chưa kết nối chính thức.
+- Kiểm thử local: health 200, upload video+2 ảnh, validation thiếu nền tảng/giờ quá khứ/trộn video-ảnh đều 400 tiếng Việt, bài hẹn giờ queued + đổi giờ + huỷ, đăng ngay chưa kết nối -> failed từng nền tảng "Chưa kết nối …" (không giả thành công), retry queued, delete 200, khởi động lại còn 2 bài, Kho MP3 200, probe SSRF 400, JS node --check đạt.
+- Kết nối qua Railway Variables (không hiện giá trị): FACEBOOK_PAGE_ID, FACEBOOK_PAGE_ACCESS_TOKEN, TIKTOK_ACCESS_TOKEN, YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN, INSTAGRAM_USER_ID, INSTAGRAM_ACCESS_TOKEN, PUBLIC_BASE_URL (đăng ảnh Instagram/TikTok). Zalo không có API đăng bài cá nhân chính thức.

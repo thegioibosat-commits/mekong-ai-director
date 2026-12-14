@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote, quote
 import studio_core as core
 import downloader as dl
+import publisher as pub
 
 ROOT = Path(__file__).resolve().parent
 # Railway: gắn volume tại /data và đặt DATA_DIR=/data. Local: ./data
@@ -21,6 +22,7 @@ MP3LIB = DATA / "mp3_library"  # kho trữ MP3: giữ tới khi người dùng t
 MP3LIB_META = DATA / "mp3_library.json"
 MP3LIB_MAX_MB = int(os.environ.get("STUDIO_MP3_LIBRARY_MAX_MB", "1024"))
 HISTORY_FILE = DATA / "history.json"
+POSTS_FILE = DATA / "posts.json"  # hàng đợi đăng bài đa nền tảng
 for d in (UPLOADS, OUTPUTS, TMP, THUMBS, PREVIEWS, MP3LIB):
     d.mkdir(parents=True, exist_ok=True)
 
@@ -65,6 +67,11 @@ def cleanup_data(force=False):
                 busy.add(Path(str(fid)).name)
             for o in j.get("outputs") or []:
                 busy.add(Path(str(o.get("name", ""))).name)
+    for post in list(posts.values()):
+        if post.get("status") in ("queued", "posting"):
+            busy.add(Path(str(post.get("file_id", ""))).name)
+            for _fid in post.get("file_ids") or []:
+                busy.add(Path(str(_fid)).name)
     for p in list(TMP.iterdir()):
         try:
             shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
@@ -698,6 +705,11 @@ def busy_file_names():
                 busy.add(Path(str(fid)).name)
             for o in j.get("outputs") or []:
                 busy.add(Path(str(o.get("name",""))).name)
+    for post in list(posts.values()):
+        if post.get("status") in ("queued", "posting"):
+            busy.add(Path(str(post.get("file_id", ""))).name)
+            for _fid in post.get("file_ids") or []:
+                busy.add(Path(str(_fid)).name)
     return busy
 
 def _cache_keys(kind, p):
@@ -809,6 +821,159 @@ def delete_job(jid):
     save_history()
     return 200, {"ok":True,"deleted":deleted,"message":"Đã xoá"}
 
+# ---- Đăng bài đa nền tảng: hàng đợi hẹn giờ, lưu bền posts.json ----
+# Trạng thái: queued (Chờ đăng) / posting (Đang đăng) / done (Đã đăng) /
+# failed (Lỗi) / cancelled (Huỷ). Kết quả từng nền tảng ghi riêng; chỉ
+# "done" khi nền tảng xác nhận thật (publisher trả URL bài đăng).
+posts = {}
+posts_lock = threading.Lock()
+POST_STATUS_LABELS = {"queued": "Chờ đăng", "posting": "Đang đăng",
+                      "done": "Đã đăng", "failed": "Lỗi", "cancelled": "Huỷ"}
+
+def load_posts():
+    if POSTS_FILE.exists():
+        try:
+            for post in json.loads(POSTS_FILE.read_text()):
+                if post.get("status") == "posting":
+                    post["status"] = "queued"  # máy khởi động lại giữa chừng
+                posts[post["id"]] = post
+        except Exception:
+            pass
+
+def save_posts():
+    with posts_lock:
+        items = sorted(posts.values(), key=lambda x: x["created_at"], reverse=True)[:200]
+        tmp = POSTS_FILE.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1))
+        tmp.replace(POSTS_FILE)
+
+def public_post(post):
+    out = dict(post)
+    out["status_label"] = POST_STATUS_LABELS.get(post.get("status"), "Chờ đăng")
+    fid = str(post.get("file_id") or (post.get("file_ids") or [""])[0])
+    kind, _, name = fid.partition("/")
+    if kind in ("uploads", "outputs") and name:
+        base = UPLOADS if kind == "uploads" else OUTPUTS
+        fp = base / Path(name).name
+        out["thumb_url"] = thumb_url_for(kind, name)
+        out["video_url"] = f"/media/{kind}/{quote(Path(name).name)}"
+        out["display_name"] = clean_title(name)
+        out["file_exists"] = fp.exists()
+    return out
+
+def create_post(req):
+    fids = [str(x) for x in (req.get("file_ids") or []) if x]
+    if not fids and req.get("file_id"):
+        fids = [str(req["file_id"])]
+    if not fids:
+        raise ValueError("Chưa chọn video hoặc ảnh để đăng.")
+    paths = [resolve_input(f) for f in fids]
+    kinds = []
+    for fp in paths:
+        if Path(fp).suffix.lower() in IMAGE_EXTS:
+            kinds.append("photo")
+        elif cached_probe(Path(fp)).get("has_video"):
+            kinds.append("video")
+        else:
+            raise ValueError("Chỉ đăng được video hoặc ảnh, file đã chọn không hợp lệ.")
+    if len(set(kinds)) > 1:
+        raise ValueError("Không trộn video với ảnh trong một bài: hãy chọn toàn video "
+                         "(1 video) hoặc toàn ảnh.")
+    media_type = kinds[0]
+    if media_type == "video" and len(fids) > 1:
+        raise ValueError("Mỗi bài chỉ đăng 1 video; nhiều ảnh thì chọn toàn ảnh.")
+    fid, path = fids[0], paths[0]
+    platforms = [p for p in (req.get("platforms") or []) if p in pub.PLATFORMS]
+    if not platforms:
+        raise ValueError("Chưa chọn nền tảng nào để đăng.")
+    now = time.time()
+    schedule_at = req.get("schedule_at")
+    if schedule_at in (None, "", 0):
+        schedule_at = now
+    else:
+        schedule_at = float(schedule_at)
+        if schedule_at < now - 60:
+            raise ValueError("Giờ đăng đã qua, hãy chọn giờ trong tương lai.")
+    post = {"id": uuid.uuid4().hex, "file_id": fid, "file_ids": fids,
+            "media_type": media_type,
+            "title": str(req.get("title") or clean_title(Path(path).name)).strip(),
+            "caption": str(req.get("caption") or ""),
+            "hashtags": str(req.get("hashtags") or ""),
+            "privacy": str(req.get("privacy") or "public"),
+            "format": (req.get("format") if req.get("format") in ("reels", "video", "photo", "story")
+                       else ("reels" if media_type == "video" else "photo")),
+            "platforms": platforms,
+            "overrides": req.get("overrides") or {},
+            "schedule_at": schedule_at, "created_at": now,
+            "status": "queued",
+            "results": {p: {"status": "queued", "url": "", "error": ""}
+                        for p in platforms}}
+    posts[post["id"]] = post
+    save_posts()
+    return post
+
+def public_media_urls(post):
+    """Link ảnh công khai có chữ ký hết hạn cho Instagram/TikTok kéo về.
+    Cần PUBLIC_BASE_URL; không có thì trả [] để adapter báo lỗi rõ."""
+    base = (os.environ.get("PUBLIC_BASE_URL") or "").rstrip("/")
+    if not base:
+        return []
+    exp = int(time.time()) + 86400
+    urls = []
+    for fid in post.get("file_ids") or [post.get("file_id", "")]:
+        kind, _, name = str(fid).partition("/")
+        name = Path(name).name
+        sig = hmac.new(STUDIO_SECRET, f"{kind}/{name}.{exp}".encode(),
+                       hashlib.sha256).hexdigest()[:32]
+        urls.append(f"{base}/public-media/{kind}/{quote(name)}?exp={exp}&sig={sig}")
+    return urls
+
+def run_post(post):
+    post["status"] = "posting"; post["started_at"] = time.time(); save_posts()
+    try:
+        path = resolve_input(post["file_id"])
+    except Exception as e:
+        for p in post["platforms"]:
+            post["results"][p] = {"status": "failed", "url": "",
+                                  "error": f"Không thấy file video: {e}"}
+        post["status"] = "failed"; post["finished_at"] = time.time()
+        save_posts(); return
+    for platform in post["platforms"]:
+        if post["results"].get(platform, {}).get("status") == "done":
+            continue  # thử lại chỉ đăng nền tảng chưa xong
+        post["results"][platform] = {"status": "posting", "url": "", "error": ""}
+        save_posts()
+        try:
+            if post.get("media_type") == "photo":
+                paths = [resolve_input(f) for f in
+                         post.get("file_ids") or [post["file_id"]]]
+                url = pub.publish_photo(platform, post, paths,
+                                        public_media_urls(post))
+            else:
+                url = pub.publish(platform, post, path)
+            post["results"][platform] = {"status": "done", "url": url, "error": ""}
+        except Exception as e:
+            post["results"][platform] = {"status": "failed", "url": "",
+                                         "error": str(e)[-600:]}
+        save_posts()
+    ok = all(r.get("status") == "done" for r in post["results"].values())
+    post["status"] = "done" if ok else "failed"
+    post["finished_at"] = time.time(); save_posts()
+
+def post_scheduler():
+    while True:
+        try:
+            now = time.time()
+            due = [p for p in list(posts.values())
+                   if p.get("status") == "queued" and p.get("schedule_at", 0) <= now]
+            for post in sorted(due, key=lambda x: x["schedule_at"]):
+                if post.get("status") == "queued":
+                    run_post(post)
+        except Exception:
+            traceback.print_exc()
+        time.sleep(5)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "DuyNguyenStudio/1.1"
     # HTTP/1.1 keep-alive: Safari gửi nhiều Range liên tiếp trên cùng kết
@@ -861,6 +1026,24 @@ class Handler(BaseHTTPRequestHandler):
                                        "demucs": core.demucs_status(),
                                        "downloader": dl.downloader_status(),
                                        "auth_required": bool(STUDIO_PASSWORD)})
+            if path.startswith("/public-media/"):
+                parts = path.strip("/").split("/", 2)
+                q = parse_qs(u.query)
+                exp = int((q.get("exp") or ["0"])[0] or 0)
+                sig = (q.get("sig") or [""])[0]
+                if len(parts) < 3 or parts[1] not in ("uploads", "outputs"):
+                    return self.send_json({"error": "Link không hợp lệ."}, 404)
+                name = Path(parts[2]).name
+                want = hmac.new(STUDIO_SECRET,
+                                f"{parts[1]}/{name}.{exp}".encode(),
+                                hashlib.sha256).hexdigest()[:32]
+                if exp < time.time() or not hmac.compare_digest(sig, want):
+                    return self.send_json({"error": "Link đã hết hạn."}, 403)
+                base = UPLOADS if parts[1] == "uploads" else OUTPUTS
+                fp = (base / name).resolve()
+                if base.resolve() not in fp.parents or not fp.exists():
+                    return self.send_json({"error": "Không thấy file."}, 404)
+                return self.serve_file(fp, download=False)
             if not self.authed():
                 if path.startswith(("/api/", "/media/", "/thumb/", "/preview/")):
                     return self.send_json({"error": "Cần đăng nhập."}, 401)
@@ -871,6 +1054,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers(); self.wfile.write(body)
+            elif path == "/api/posts":
+                items = sorted(posts.values(), key=lambda x: x["created_at"], reverse=True)
+                self.send_json({"posts": [public_post(p) for p in items],
+                                "connections": pub.connection_status()})
             elif path == "/api/mp3-library":
                 self.send_json(mp3lib_list())
             elif path == "/api/files":
@@ -1176,6 +1363,54 @@ class Handler(BaseHTTPRequestHandler):
                 req = json.loads(self.read_body() or b"{}")
                 code, obj = delete_job(str(req.get("id") or ""))
                 self.send_json(obj, code)
+            elif path == "/api/posts":
+                req = json.loads(self.read_body() or b"{}")
+                try:
+                    post = create_post(req)
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                self.send_json(public_post(post), 201)
+            elif path.startswith("/api/posts/"):
+                parts = path.strip("/").split("/")  # api/posts/<id>/<action>
+                post = posts.get(parts[2]) if len(parts) >= 4 else None
+                if not post:
+                    return self.send_json({"error": "Không thấy bài đăng."}, 404)
+                action = parts[3]
+                if action == "cancel":
+                    if post["status"] != "queued":
+                        return self.send_json(
+                            {"error": "Chỉ huỷ được bài đang chờ đăng."}, 409)
+                    post["status"] = "cancelled"; save_posts()
+                elif action == "delete":
+                    if post["status"] == "posting":
+                        return self.send_json(
+                            {"error": "Bài đang đăng, chờ xong rồi xoá."}, 409)
+                    del posts[post["id"]]; save_posts()
+                    return self.send_json({"ok": True, "message": "Đã xoá bài đăng"})
+                elif action == "retry":
+                    if post["status"] not in ("failed", "cancelled"):
+                        return self.send_json(
+                            {"error": "Chỉ thử lại bài lỗi hoặc đã huỷ."}, 409)
+                    for p in post["platforms"]:
+                        if post["results"].get(p, {}).get("status") != "done":
+                            post["results"][p] = {"status": "queued",
+                                                  "url": "", "error": ""}
+                    post["status"] = "queued"; post["schedule_at"] = time.time()
+                    save_posts()
+                elif action == "reschedule":
+                    if post["status"] not in ("queued", "failed", "cancelled"):
+                        return self.send_json(
+                            {"error": "Bài này không đổi giờ được nữa."}, 409)
+                    req = json.loads(self.read_body() or b"{}")
+                    when = float(req.get("schedule_at") or 0)
+                    if when < time.time() - 60:
+                        return self.send_json(
+                            {"error": "Giờ đăng đã qua, hãy chọn giờ trong tương lai."}, 400)
+                    post["schedule_at"] = when; post["status"] = "queued"
+                    save_posts()
+                else:
+                    return self.send_json({"error": "Thao tác không hỗ trợ."}, 404)
+                self.send_json(public_post(post))
             elif path == "/api/cleanup":
                 # Dọn file tạm + file quá retention/vượt trần dung lượng (cũ nhất trước)
                 result = cleanup_data()
@@ -1192,11 +1427,13 @@ class Server(ThreadingHTTPServer):
 
 def main():
     load_history()
+    load_posts()
     try:
         cleanup_data()  # retention/trần dung lượng ngay khi khởi động
     except Exception:
         traceback.print_exc()
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=post_scheduler, daemon=True).start()
     port = int(os.environ.get("PORT", "8765"))
     # Railway cấp PORT -> nghe 0.0.0.0; local không PORT -> 127.0.0.1
     host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
