@@ -1,720 +1,192 @@
-<!doctype html>
-<html lang="vi"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</title>
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DUY NGUYỄN – ĐĂNG BÀI STUDIO</title>
 <style>
-:root{--bg:#FFF7E8;--card:#ffffff;--line:#e7d7bd;--txt:#111111;--mut:#5b4a36;--brown:#5a3418;--acc:#c98a1b;--acc2:#e8a33d;--blue:#1d6fd1;--ok:#177245;--bad:#b3261e}
-*{box-sizing:border-box}html,body{width:100%;max-width:100%;overflow-x:hidden}
-body{margin:0;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;background:#FFF7E8;color:#111111;font-size:17px;line-height:1.45}
-header{padding:calc(18px + env(safe-area-inset-top)) 16px 8px;max-width:1024px;margin:auto;width:100%}
-h1{font-size:22px;margin:0;letter-spacing:.3px;color:var(--brown)}
-h3{color:var(--brown);margin:4px 0 10px;font-size:19px}h4{color:var(--brown)}
-.sub{color:var(--mut);font-size:15px;margin-top:4px;line-height:1.5;overflow-wrap:anywhere}
-main{width:100%;max-width:1024px;margin:auto;padding:12px 16px calc(112px + env(safe-area-inset-bottom))}
-.card{background:#ffffff;border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 2px 10px rgba(90,52,24,.08);scroll-margin-top:14px}
-label{font-size:15px;color:var(--mut);display:block;margin:12px 0 6px;font-weight:600}
-input,select,button{min-width:0;max-width:100%;font-size:17px;border-radius:14px;border:1px solid #d8c49c;background:#fffdf7;color:#111111;padding:12px;width:100%;min-height:52px}
-button{background:linear-gradient(180deg,var(--acc2),var(--acc));color:#241505;font-weight:800;border:0;cursor:pointer;width:auto;padding:13px 20px;min-height:52px;touch-action:manipulation}
-button:active{filter:brightness(.95)}
-#runBtn,#uploadBtn{width:100%;font-size:18px;min-height:58px;margin-top:10px}
-a.dl.secondary{background:var(--blue);color:#fff!important}
-.warn{color:#9a5b00;font-weight:700;overflow-wrap:anywhere}
-a.dl{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:12px 18px;background:linear-gradient(180deg,var(--acc2),var(--acc));color:#241505!important;border-radius:14px;text-decoration:none;font-size:16px;font-weight:800}
-button.ghost{background:var(--blue);color:#fff;border:0}
-button.danger{background:var(--bad);color:#fff}
-button.delbtn{background:#fff;color:var(--bad);border:2px solid var(--bad);min-height:48px;font-size:15px;padding:10px 12px}
-button.deljob{background:none;color:var(--bad);border:0;min-height:44px;font-size:15px;font-weight:700;padding:8px;width:100%;text-decoration:underline}
-button.delbtn.small{min-height:44px;padding:8px 10px;font-size:14px;width:100%}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;background:#177245;color:#fff;font-weight:800;font-size:16px;padding:12px 22px;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s;max-width:92vw;text-align:center}
-.toast.show{opacity:1}
-.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:150px;max-width:100%}
-.file{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:#fffdf7;max-width:100%}
-.file small{color:var(--mut)}
-.filerow{display:flex;gap:12px;align-items:flex-start;min-width:0}
-.fileinfo{flex:1;min-width:0}.fileinfo b{display:block;font-size:17px;line-height:1.35;overflow-wrap:anywhere;color:#111}
-.filebtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filebtns>*{width:100%;min-height:48px;padding:10px 12px;font-size:16px}.filebtns>.primary,.filebtns>.savephotos{grid-column:1/-1;min-height:52px;font-size:17px}.filebtns a.dl{min-height:48px;padding:10px 12px}
-.thumbwrap{position:relative;flex:0 0 92px;width:92px;height:132px;border-radius:14px;overflow:hidden;background:#f1e3c8;border:1px solid var(--line);padding:0;min-height:0}
-.thumbwrap img{width:100%;height:100%;object-fit:cover;display:block}
-.thumbwrap .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;text-shadow:0 1px 6px rgba(0,0,0,.7);background:rgba(0,0,0,.12)}
-.thumbwrap.audio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(180deg,#f7e3ba,#eecf92);color:var(--brown);font-weight:800;font-size:14px}
-.thumbwrap.audio span{font-size:40px;line-height:1}
-.thumbwrap.small{flex-basis:64px;width:64px;height:92px}
-.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;font-weight:800}
-.badge.done{background:#dff2e6;color:var(--ok)}.badge.running,.badge.queued{background:#fdf0d3;color:#8a5a00}
-.badge.failed{background:#fbe3e0;color:var(--bad)}.badge.interrupted,.badge.cancelled{background:#eee7da;color:var(--mut)}
-.inlineplayer video,.inlineplayer audio{margin-top:4px}
-.strip{display:flex;gap:8px;overflow-x:auto;padding:6px 0;max-width:100%}
-.strip figure{margin:0;flex:0 0 72px;text-align:center}
-.strip img,.strip .audiobox{width:72px;height:104px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block;background:#f1e3c8}
-.strip .audiobox{display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--brown)}
-.strip figcaption{font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:72px}
-img{max-width:100%;height:auto}video,audio{width:100%;max-width:100%;max-height:52vh;background:#000;border-radius:14px}
-#timeline{display:flex;gap:4px;min-height:92px;margin:10px 0;overflow:hidden;border-radius:12px}
-.clip{background:linear-gradient(180deg,#f3d9a4,#e8bd72);background-size:cover;background-position:center;border:1px solid var(--acc);color:#fff;border-radius:10px;padding:8px 4px;font-size:12px;font-weight:700;text-align:center;overflow:hidden;cursor:grab;min-width:56px;min-height:84px;position:relative;text-shadow:0 1px 5px rgba(0,0,0,.85)}
-.clip.sel{outline:3px solid var(--blue)}
-.bar{height:14px;background:#f1e3c8;border-radius:8px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
-.err{color:var(--bad);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;font-weight:600}
-.ok{color:var(--ok);font-weight:700;overflow-wrap:anywhere}
-.file button,.file a.dl{flex:1}
-nav.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px rgba(90,52,24,.12)}
-nav.bottomnav a{flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--brown);text-decoration:none;font-size:12px;font-weight:700;border-radius:12px;padding:4px 1px;white-space:nowrap}
-.sheet{position:fixed;inset:0;z-index:90;background:rgba(60,38,12,.45);display:flex;align-items:flex-end;justify-content:center}
-.sheetbox{background:#FFF7E8;width:100%;max-width:640px;max-height:86dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
-.sheetbox h3{margin-top:0}
-.chosenmusic{background:#dff2e6;border:1px solid #9fd3b4;border-radius:14px;padding:12px;margin:10px 0;font-weight:700;color:#0f5132}
-nav.bottomnav a span{font-size:19px;line-height:1}
-nav.bottomnav a.active{background:#f7e3ba;color:#7a4a08;outline:2px solid var(--acc)}
-@media(max-width:640px){h1{font-size:19px}header,main{width:100%;max-width:100%}button,a.dl{width:100%}
- .row{flex-direction:column}.row>*{min-width:0;width:100%;flex:none}
- main{padding-left:12px;padding-right:12px}.card{width:100%;max-width:100%;padding:16px 14px}}
-.platrow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
-.platrow input[type=checkbox]{width:28px;height:28px;flex:0 0 auto}
-.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800}
-.badge.ok{background:#e2f4e8;color:#177245}.badge.err{background:#fde8e5;color:#b3261e}
-.badge.wait{background:#f7e3ba;color:#7a4a08}.badge.grey{background:#eee;color:#555}
-.postvid{border:3px solid transparent;border-radius:14px;padding:2px;background:none}
-.postvid.sel{border-color:var(--acc)}
-.connectbox{width:100%}
-.connectbtns{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
-.connectbtns a.dl{width:100%;min-height:56px;font-size:17px;text-align:center}
-.connectsteps{margin:8px 0 0;padding-left:22px;color:var(--mut);font-size:15px;line-height:1.55}
-.connectsteps li{overflow-wrap:anywhere}
-textarea{width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#FFF7E8;color:#1a1a1a;font-size:16px}
+.layout{display:flex;min-height:100vh}
+/* Thanh bên trái - giao dien ngang may tinh */
+aside{width:240px;flex:0 0 240px;background:#5a3418;color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh}
+aside h1{font-size:21px;margin:0 0 4px;line-height:1.25}aside .sub{color:#f3d9ae;font-size:13px;margin-bottom:24px}
+aside button{display:block;width:100%;text-align:left;background:transparent;border:0;color:#fff;font-size:17px;padding:14px 14px;border-radius:12px;cursor:pointer;margin-bottom:6px}
+aside button.active{background:#e8a33d;color:#2a1802;font-weight:700}
+main{flex:1;padding:26px 30px;max-width:1500px;margin:0 auto;width:100%}
+h2{color:#5a3418;margin:0 0 6px;font-size:26px}.hint{color:#6b5a44;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:1fr 380px;gap:22px;align-items:start}
+.card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 2px 10px rgba(90,52,24,.08);margin-bottom:20px}
+.card h3{margin:0 0 14px;color:#5a3418}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text],input[type=password],input[type=datetime-local],textarea,select{width:100%;padding:13px;border:1.5px solid #d9c7a8;border-radius:12px;font-size:16px;background:#fff}
+textarea{min-height:96px}
+.btn{background:linear-gradient(180deg,#e8a33d,#c98a1b);color:#fff;border:0;border-radius:12px;padding:14px 20px;font-size:17px;font-weight:700;cursor:pointer;min-height:52px}
+.btn.blue{background:#1d6fd1}.btn.green{background:#177245}.btn.ghost{background:#fff;color:#b3261e;border:1.5px solid #e5b4b0}
+.btn.small{padding:10px 14px;font-size:15px;min-height:44px}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.file{border:3px solid transparent;border-radius:14px;overflow:hidden;background:#faf3e3;cursor:pointer}
+.file.sel{border-color:#c98a1b}.file img{width:100%;height:150px;object-fit:cover;display:block;background:#eee}
+.file .nm{font-size:13px;padding:8px;overflow-wrap:anywhere}
+.plats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.plat{border:2px solid #e3d3b4;border-radius:14px;padding:14px;cursor:pointer;background:#fff}
+.plat.on{border-color:#177245;background:#eef7f0}.plat b{font-size:17px}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700}
+.b-ok{background:#d9f0e1;color:#177245}.b-no{background:#fde3e1;color:#b3261e}.b-wait{background:#fff0d2;color:#8a5a00}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;gap:10px}.seg button{flex:1;padding:14px;border-radius:12px;border:2px solid #e3d3b4;background:#fff;font-size:16px;font-weight:600;cursor:pointer}
+.seg button.on{border-color:#c98a1b;background:#fdf0d5}
+#preview video,#preview img{width:100%;border-radius:14px;background:#000;max-height:560px;object-fit:contain}
+.post{display:grid;grid-template-columns:120px 1fr auto;gap:16px;align-items:start}
+.post img{width:120px;height:150px;object-fit:cover;border-radius:12px}
+.res{font-size:14px;margin-top:6px;overflow-wrap:anywhere}.err{color:#b3261e}.ok{color:#177245}
+.msg{padding:13px;border-radius:12px;margin:12px 0;display:none;overflow-wrap:anywhere}
+.msg.okm{display:block;background:#d9f0e1;color:#0f4d2c}.msg.errm{display:block;background:#fde3e1;color:#7c1610}
+.conn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:20px}
+#login{max-width:430px;margin:12vh auto}
+@media(max-width:900px){.grid{grid-template-columns:1fr}aside{width:190px;flex-basis:190px}main{padding:18px}}
 </style></head><body>
-<header><h1>DUY NGUYỄN – VIDEO &amp; AUDIO STUDIO</h1>
-<div class="sub">Hậu kỳ video &amp; âm thanh · Preset mặc định Facebook Reels HD 1080×1920 · Đăng nhập một lần, nhớ 30 ngày trên iPhone</div>
-<div class="sub" id="health">Đang kiểm tra máy chủ…</div></header>
+<div id="login" class="card" style="display:none"><h2>Đăng nhập tool</h2>
+<label>Mật khẩu</label><input type="password" id="pw">
+<div class="msg" id="loginmsg"></div><br><button class="btn" style="width:100%" onclick="login()">Đăng nhập</button></div>
+
+<div class="layout" id="app" style="display:none">
+<aside><h1>DUY NGUYỄN<br>ĐĂNG BÀI STUDIO</h1><div class="sub">Đăng 1 lần lên 5 nền tảng</div>
+<button data-view="compose" class="active" onclick="show('compose',this)">🚀 Đăng bài</button>
+<button data-view="queue" onclick="show('queue',this)">🕐 Hàng chờ</button>
+<button data-view="connect" onclick="show('connect',this)">🔗 Kết nối</button>
+<button data-view="history" onclick="show('history',this)">📚 Lịch sử</button></aside>
+
 <main>
-<section class="card" id="sec-upload"><h3>1. Tải file lên (nhiều file cùng lúc)</h3>
-<input type="file" id="picker" multiple accept="video/*,audio/*,image/*">
-<button id="uploadBtn">Tải file lên</button> <span id="upMsg"></span>
-<div id="files"></div></section>
-
-
-<section class="card" id="sec-download"><h3>1b. Tải video từ link (Facebook · TikTok · YouTube · Instagram · MP4)</h3>
-<div class="sub">Chỉ tải video <b>công khai</b> bạn có quyền lưu. Video riêng tư, cần đăng nhập hoặc có bảo vệ bản quyền sẽ báo rõ, không vượt qua. Giữ bản gốc; nếu bản gốc là AV1/HEVC khiến iPhone không phát/lưu được, tool tự tạo thêm bản iPhone H.264 để lưu vào Ảnh.</div>
-<label>Link video</label>
-<input id="dl_url" type="url" inputmode="url" placeholder="Dán link Facebook Reels / TikTok / YouTube Shorts / Instagram / MP4…">
-<button id="dlProbeBtn" style="width:100%;min-height:58px;margin-top:10px">Kiểm tra video</button>
-<div id="dlMeta"></div>
-<label>Chất lượng</label>
-<select id="dl_quality">
-<option value="original">Bản gốc (tốt nhất nguồn có)</option>
-<option value="4k">4K (nếu nguồn có)</option>
-<option value="1080p">1080p</option>
-<option value="720p">720p</option>
-<option value="mp3">Chỉ lấy MP3</option>
-</select>
-<button id="dlBtn" style="width:100%;min-height:58px;margin-top:10px">Tải video về tool</button>
-<div class="sub">Tải nhiều link: dán link tiếp theo rồi bấm tải, các tác vụ xếp hàng chạy từng cái một, hủy được.</div>
-<div id="dlBox"></div></section>
-
-<section class="card" id="sec-order"><h3>2. Thứ tự đoạn &amp; dòng thời gian</h3>
-<div class="sub">Kéo thả để đổi thứ tự (trên iPhone dùng nút ↑ ↓). Thứ tự này dùng cho ghép video/nhạc, trộn nhạc nền (video trước, nhạc sau) và chèn logo (video trước, logo sau).</div>
-<div id="timeline"></div><div id="order"></div></section>
-
-<section class="card" id="sec-preview"><h3>3. Xem trước</h3><div id="preview"><span class="sub">Chọn “Xem / Nghe” ở một file để xem video / nghe âm thanh tại đây.</span></div></section>
-
-<section class="card" id="sec-process"><h3>4. Xử lý</h3>
-<div class="sub">File đầu vào đang chọn (theo thứ tự ở mục 2):</div><div class="strip" id="processInputs"></div>
-<div id="chosenMusic"></div>
-<label>Chức năng</label>
-<select id="op">
-<option value="extract_mp3">Tách MP3 từ video</option>
-<option value="extract_audio">Tách toàn bộ âm thanh (WAV)</option>
-<option value="demucs">Tách giọng nói &amp; nhạc nền bằng Demucs (AI)</option>
-<option value="mute">Xóa tiếng, giữ hình ảnh</option>
-<option value="trim">Cắt video / audio theo thời gian</option>
-<option value="merge_videos">Ghép nhiều video (chuyển cảnh chồng mờ)</option>
-<option value="merge_music">Ghép nhiều đoạn nhạc liền mạch</option>
-<option value="mix_audio">Trộn nhạc nền (âm lượng độc lập)</option>
-<option value="speed">Tăng / giảm tốc độ video</option>
-<option value="logo">Chèn logo / chữ ký</option>
-<option value="crop">Cắt khung hình 9:16 · 16:9 · 1:1 · 4:5</option>
-<option value="extract_frame">Trích xuất ảnh từ video</option>
-<option value="export">Xuất riêng video / MP3 / giọng nói / nhạc nền</option>
-</select>
-<div class="row">
-<div><label>Bắt đầu cắt (giây)</label><input id="p_start" type="number" step="0.1" value="0"></div>
-<div><label>Kết thúc cắt (giây, trống = hết)</label><input id="p_end" type="number" step="0.1"></div>
-<div><label>Chuyển cảnh chồng mờ (giây)</label><input id="p_crossfade" type="number" step="0.1" value="0.5"></div>
-</div><div class="row">
-<div><label>Âm lượng nhạc nền (0–1)</label><input id="p_music_volume" type="number" step="0.05" value="0.25"></div>
-<div><label>Âm lượng tiếng gốc (0–1,5)</label><input id="p_original_volume" type="number" step="0.05" value="1"></div>
-<div><label>Tốc độ (0,25–4x)</label><input id="p_speed" type="number" step="0.25" value="1.5"></div>
-</div><div class="row">
-<div><label>Tỉ lệ khung hình</label><select id="p_ratio"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:5</option></select></div>
-<div><label>Xuất riêng</label><select id="p_kind"><option value="video">Video Reels HD</option><option value="mp3">MP3</option><option value="audio">Âm thanh WAV</option><option value="vocals">Giọng nói (Demucs)</option><option value="music">Nhạc nền (Demucs)</option></select></div>
-<div><label>Trích ảnh tại giây</label><input id="p_at" type="number" step="0.1" value="1"></div>
-</div><div class="row">
-<div><label>Vị trí logo</label><select id="p_position"><option value="bottom-right">Dưới phải</option><option value="bottom-left">Dưới trái</option><option value="top-right">Trên phải</option><option value="top-left">Trên trái</option><option value="center">Giữa</option></select></div>
-<div><label>Kích thước logo (% chiều rộng)</label><input id="p_size_percent" type="number" value="18"></div>
-<div><label>Độ rõ logo (0–1)</label><input id="p_opacity" type="number" step="0.05" value="0.85"></div>
+<section id="view-compose"><h2>Đăng bài</h2><div class="hint">Chọn video/ảnh, viết nội dung, bật nền tảng, đăng ngay hoặc hẹn giờ (giờ Việt Nam).</div>
+<div class="grid"><div>
+<div class="card"><h3>1. Video / ảnh</h3>
+<input type="file" id="up" accept="video/*,image/*" multiple>
+<button class="btn blue" onclick="upload()">Tải lên</button>
+<div class="msg" id="upmsg"></div><div class="files" id="files" style="margin-top:16px"></div></div>
+<div class="card"><h3>2. Nội dung</h3>
+<label>Định dạng</label><div class="seg">
+<button id="fmt-reels" class="on" onclick="setFmt('reels')">Reels / Shorts dọc 9:16</button>
+<button id="fmt-video" onclick="setFmt('video')">Đăng thường</button></div>
+<label>Tiêu đề</label><input type="text" id="title">
+<label>Nội dung</label><textarea id="caption"></textarea>
+<label>Hashtag</label><input type="text" id="hashtags" placeholder="#mekong #hoainiem">
+<label>Quyền riêng tư</label><select id="privacy"><option value="public">Công khai</option>
+<option value="unlisted">Không liệt kê (YouTube)</option><option value="private">Riêng tư</option></select></div>
+<div class="card"><h3>3. Nền tảng</h3><div class="plats" id="plats"></div></div>
+<div class="card"><h3>4. Thời gian đăng</h3>
+<div class="seg"><button id="when-now" class="on" onclick="setWhen('now')">Đăng ngay</button>
+<button id="when-sched" onclick="setWhen('sched')">Hẹn giờ</button></div>
+<div id="schedbox" style="display:none"><label>Ngày giờ đăng</label>
+<input type="datetime-local" id="sched"></div>
+<div class="msg" id="postmsg"></div><br>
+<button class="btn" style="width:100%" onclick="submitPost()">🚀 Đăng bài</button></div>
 </div>
-<div class="row" style="margin-top:12px">
-<button class="ghost" type="button" onclick="lastFrame()">Trích khung hình cuối</button>
-<button class="ghost" type="button" onclick="aiContinue()">Nối cảnh AI (khung cuối)</button>
-</div>
-<p><button id="runBtn">Bắt đầu xử lý</button><div class="sub">Xử lý từng tác vụ một để máy không quá tải. Xong sẽ hiện nút tải lớn để lưu về iPhone (chạm giữ video rồi chọn Lưu nếu Safari hỏi).</div></p>
-<div id="jobBox"></div></section>
+<div class="card" id="preview"><h3>Xem trước</h3><div id="pv">Chưa chọn video/ảnh.</div>
+<div id="pvmeta" class="hint" style="margin-top:10px"></div></div>
+</div></section>
 
-<section class="card" id="sec-mp3"><h3>5. Kho MP3</h3>
-<div class="sub">Lưu nhạc để ghép vào video bất cứ lúc nào. MP3 tách từ video, giọng/nhạc tách bằng Demucs và MP3 tải từ link sẽ tự vào kho. File trong kho giữ tới khi sếp tự xoá.</div>
-<div class="sub" id="mp3Total"></div>
-<input type="file" id="mp3Picker" multiple accept=".mp3,audio/mpeg">
-<button id="mp3UploadBtn" style="width:100%;min-height:58px;margin-top:10px">Tải MP3 vào kho</button> <span id="mp3Msg"></span>
-<div id="mp3List"></div></section>
+<section id="view-queue" style="display:none"><h2>Hàng chờ</h2>
+<div class="hint">Bài đang chờ đăng và đang đăng.</div><div id="queue"></div></section>
+<section id="view-connect" style="display:none"><h2>Kết nối nền tảng</h2>
+<div class="hint">Dán thông tin kết nối ngay trong tool rồi bấm Lưu kết nối. Không nhập mật khẩu Facebook/TikTok/YouTube vào tool. Thông tin đã lưu không hiện lại trên màn hình.</div>
+<div class="conn-grid" id="conns"></div></section>
+<section id="view-history" style="display:none"><h2>Lịch sử</h2>
+<div class="hint">Bài đã đăng, lỗi hoặc đã huỷ.</div><div id="history"></div></section>
+</main></div>
 
-<section class="card" id="sec-history"><h3>6. Lịch sử dự án</h3><div id="history"></div>
-<p><button class="ghost" id="cleanBtn">Dọn file tạm</button></p></section>
-
-<section class="card" id="sec-post"><h3>7. Đăng bài 5 nền tảng</h3>
-<div class="sub">Chọn một video, viết tiêu đề/nội dung, bật nền tảng muốn đăng, đăng ngay hoặc hẹn giờ (giờ Việt Nam). Nền tảng chưa kết nối sẽ báo lỗi rõ ràng, không giả đã đăng.</div>
-<div id="postConnections"></div>
-<h4>Chọn video hoặc ảnh (nhiều ảnh được, không trộn video với ảnh)</h4>
-<input type="file" id="postPicker" multiple accept="video/*,image/*">
-<button id="postUploadBtn" class="ghost" style="width:100%;min-height:52px;margin-top:8px">Tải video / ảnh mới lên để đăng</button>
-<div id="postVideos" class="strip"></div>
-<div id="postPreview"></div>
-<label>Tiêu đề</label><input id="postTitle" placeholder="Tiêu đề video">
-<label>Nội dung / mô tả</label><textarea id="postCaption" rows="3" placeholder="Viết nội dung bài đăng…"></textarea>
-<label>Hashtag</label><input id="postHashtags" placeholder="#mekong #reels">
-<label>Định dạng đăng</label><select id="postFormat">
-<option value="reels" selected>Reels / Shorts dọc 9:16 (Facebook Reels · Instagram Reels · YouTube Shorts · TikTok)</option>
-<option value="video">Video thường</option>
-<option value="photo">Ảnh (Facebook nhiều ảnh · Instagram carousel · TikTok photo)</option>
-<option value="story">Story Instagram (1 ảnh)</option></select>
-<div id="postFormatWarn"></div>
-<label>Quyền riêng tư</label><select id="postPrivacy"><option value="public">Công khai</option><option value="unlisted">Không công khai (YouTube)</option><option value="private">Riêng tư</option></select>
-<h4>Nền tảng đăng</h4>
-<div id="postPlatforms"></div>
-<details><summary>Tuỳ chỉnh riêng từng nền tảng</summary>
-<label>Tiêu đề YouTube riêng</label><input id="postYtTitle" placeholder="Trống = dùng tiêu đề chung">
-<label>Nội dung Facebook riêng</label><textarea id="postFbCaption" rows="2"></textarea>
-<label>Nội dung TikTok riêng</label><textarea id="postTtCaption" rows="2"></textarea>
-<label>Nội dung Instagram riêng</label><textarea id="postIgCaption" rows="2"></textarea>
-</details>
-<label>Thời gian đăng</label>
-<select id="postWhen"><option value="now">Đăng ngay</option><option value="schedule">Hẹn giờ đăng</option></select>
-<input type="datetime-local" id="postTime" style="margin-top:8px">
-<button id="postBtn" class="primary" style="width:100%;min-height:58px;margin-top:10px">Đăng / Hẹn đăng</button>
-<span id="postMsg"></span>
-<h4>Hàng đợi đăng bài</h4>
-<div id="postQueue"></div></section>
-</main>
-<nav class="bottomnav" aria-label="Điều hướng chính">
-<a href="#sec-upload"><span>⬆</span>Tải lên</a>
-<a href="#sec-download"><span>⬇</span>Tải link</a>
-<a href="#sec-preview"><span>▶</span>Xem trước</a>
-<a href="#sec-process"><span>✂</span>Xử lý</a>
-<a href="#sec-mp3"><span>♪</span>Kho MP3</a>
-<a href="#sec-history"><span>☰</span>Lịch sử</a>
-<a href="#sec-post"><span>🚀</span>Đăng bài</a>
-</nav>
 <script>
-const $=id=>document.getElementById(id);
-const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const dispName=f=>esc(f?.display_name||f?.name||"Video");
-function toast(msg){let t=$("toast");if(!t){t=document.createElement("div");t.id="toast";t.className="toast";document.body.appendChild(t)}
- t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
-function delBtnHtml(f,small){return `<button type="button" class="delbtn${small?" small":""}" data-id="${esc(f.id)}" data-name="${dispName(f)}" onclick="deleteFileBtn(this)">🗑 Xoá</button>`}
-function delJobBtnHtml(j){return `<button type="button" class="deljob" data-id="${esc(j.id)}" data-name="${esc(j.title||"mục này")}" onclick="deleteJobBtn(this)">🗑 Xoá cả mục này</button>`}
-async function deleteFileBtn(btn){const id=btn.dataset.id,name=btn.dataset.name||"file này";
- if(!confirm(`Xoá “${name}”?\nFile, ảnh bìa và bản xem trước sẽ bị xoá hẳn, không khôi phục được.`))return;
- btn.disabled=true;btn.textContent="Đang xoá…";
- try{const d=await api("/api/delete/file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
-  uploads=uploads.filter(f=>f.id!==id);outputs=outputs.filter(f=>f.id!==id);
-  order=order.filter(x=>x!==id);
-  if(window._previewId===id){window._previewId=null;$("preview").innerHTML="<span class='sub'>Đã xoá file đang xem. Chọn “Xem / Nghe” ở một file khác.</span>"}
-  renderFiles();renderOrder();loadHistory();toast(d.message||"Đã xoá");
- }catch(e){btn.disabled=false;btn.textContent="🗑 Xoá";alert(e.message)}}
-async function deleteJobBtn(btn){const id=btn.dataset.id,name=btn.dataset.name||"mục này";
- if(!confirm(`Xoá cả mục “${name}”?\nToàn bộ file kết quả của mục này sẽ bị xoá hẳn, không khôi phục được.`))return;
- btn.disabled=true;btn.textContent="Đang xoá…";
- try{const d=await api("/api/delete/job",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
-  if(currentJob===id)currentJob=null;if(dlJob===id)dlJob=null;
-  loadFiles();toast(d.message||"Đã xoá");
- }catch(e){btn.disabled=false;btn.textContent="🗑 Xoá cả mục này";alert(e.message)}}
-function thumbHtml(f,onclick,small){const cls="thumbwrap"+(small?" small":"");
- if(f?.thumb_url)return `<button type="button" class="${cls}" ${onclick?`onclick="${onclick}"`:""} aria-label="Xem ${dispName(f)}"><img loading="lazy" src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}" onerror="this.parentElement.classList.add('audio');this.outerHTML='<span>▶</span>Video'"><span class="play">▶</span></button>`;
- if(f?.is_audio)return `<button type="button" class="${cls} audio" ${onclick?`onclick="${onclick}"`:""} aria-label="Nghe ${dispName(f)}"><span>♪</span>Âm thanh</button>`;
- return `<button type="button" class="${cls} audio" ${onclick?`onclick="${onclick}"`:""}><span>▣</span>File</button>`}
-let uploads=[],outputs=[],order=[],currentJob=null,poller=null;
-let mp3Tracks=[],selectedMusic=null,declinedMergeKey="";
-async function loadMp3Library(){try{const d=await api("/api/mp3-library");
- mp3Tracks=d.tracks||[];
- $("mp3Total").textContent=mp3Tracks.length?
-  `Kho có ${d.count} file · ${(d.total_size/1048576).toFixed(1)} MB / ${d.max_mb} MB`:
-  "Kho đang trống. Tải MP3 vào kho, hoặc tách MP3 từ video là tự có nhạc ở đây.";
- $("mp3List").innerHTML=mp3Tracks.map(t=>`<div class="file"><div class="filerow">
-  <div class="thumbwrap audio"><span>♪</span>MP3</div>
-  <div class="fileinfo"><b>${esc(t.title)}</b>
-  <small>${[t.duration?fmt(t.duration):"",(t.size/1048576).toFixed(2)+" MB",
-   new Date(t.created_at*1000).toLocaleDateString("vi-VN"),t.source||""].filter(Boolean).join(" · ")}</small></div></div>
-  <audio controls preload="none" src="${esc(t.url)}"></audio>
-  <div class="filebtns"><button class="primary" onclick="useMusic('${t.id}')">♪ Dùng làm nhạc nền</button>
-  <button type="button" class="delbtn" data-id="${esc(t.id)}" data-name="${esc(t.title)}" onclick="deleteMusicBtn(this)">🗑 Xoá</button></div></div>`).join("");
- if(selectedMusic&&!mp3Tracks.some(t=>t.id===selectedMusic.id))selectedMusic=null;
- renderChosenMusic();
-}catch(e){$("mp3Total").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}}
-function renderChosenMusic(){const b=$("chosenMusic");if(!b)return;
- b.innerHTML=selectedMusic?`<div class="chosenmusic">♪ Nhạc nền đã chọn từ Kho MP3: ${esc(selectedMusic.title)}
- <button type="button" class="ghost" style="margin-top:8px" onclick="selectedMusic=null;renderChosenMusic()">Bỏ chọn nhạc</button></div>`:""}
-function useMusic(id){const t=mp3Tracks.find(x=>x.id===id);if(!t)return;
- selectedMusic=t;renderChosenMusic();
- if(!["merge_videos","mix_audio","export"].includes($("op").value))$("op").value="mix_audio";
- $("sec-process").scrollIntoView({behavior:"smooth"});
- toast("Đã chọn nhạc nền: "+t.title)}
-async function deleteMusicBtn(btn){const id=btn.dataset.id,name=btn.dataset.name||"file này";
- if(!confirm(`Xoá “${name}” khỏi Kho MP3?\nFile sẽ bị xoá hẳn, không khôi phục được.`))return;
- btn.disabled=true;btn.textContent="Đang xoá…";
- try{const d=await api("/api/mp3-library/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
-  if(selectedMusic&&selectedMusic.id===id)selectedMusic=null;
-  loadMp3Library();toast(d.message||"Đã xoá");
- }catch(e){btn.disabled=false;btn.textContent="🗑 Xoá";alert(e.message)}}
-function suggestMusicSheet(onChoose,onDecline){
- const wrap=document.createElement("div");wrap.className="sheet";
- wrap.innerHTML=`<div class="sheetbox"><h3>♪ Ghép nhạc từ Kho MP3 vào video không?</h3>
- <div class="sub">Chọn một file nhạc để ghép làm nhạc nền (tự lặp/cắt theo độ dài video, chỉnh âm lượng ở mục Xử lý), hoặc không ghép thì video ghép như bình thường.</div>
- ${mp3Tracks.map(t=>`<div class="file"><div class="filerow">
-   <div class="thumbwrap audio"><span>♪</span>MP3</div>
-   <div class="fileinfo"><b>${esc(t.title)}</b>
-   <small>${[t.duration?fmt(t.duration):"",(t.size/1048576).toFixed(2)+" MB"].filter(Boolean).join(" · ")}</small></div></div>
-   <audio controls preload="none" src="${esc(t.url)}"></audio>
-   <div class="filebtns"><button data-id="${esc(t.id)}" class="pickMusic primary">Chọn file này</button></div></div>`).join("")}
- <button type="button" class="ghost" id="noMusicBtn" style="width:100%;min-height:58px;margin-top:8px">Không ghép nhạc</button></div>`;
- document.body.appendChild(wrap);
- wrap.querySelectorAll(".pickMusic").forEach(b=>b.onclick=()=>{
-  selectedMusic=mp3Tracks.find(t=>t.id===b.dataset.id)||null;
-  renderChosenMusic();wrap.remove();onChoose()});
- wrap.querySelector("#noMusicBtn").onclick=()=>{wrap.remove();onDecline()};
- wrap.onclick=e=>{if(e.target===wrap){wrap.remove();onDecline()}};
-}
-const fmt=s=>{s=Math.round(s||0);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-async function api(u,o){const r=await fetch(u,o);const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
-async function loadHealth(){try{const h=await api("/api/health");
- $("health").textContent="Máy chủ sẵn sàng · Demucs: "+(h.demucs.available?"sẵn sàng, chỉ chạy khi yêu cầu":"chưa cài trên máy này — bấm tách giọng sẽ báo rõ, không giả kết quả");
-}catch(e){$("health").textContent="Chưa kết nối được máy chủ: "+e.message}}
-async function loadFiles(){const d=await api("/api/files");uploads=d.uploads;outputs=d.outputs;
- order=order.filter(id=>[...uploads,...outputs].some(f=>f.id===id));
- if(!order.length)order=uploads.map(f=>f.id);
- renderFiles();renderOrder();loadHistory();if(window.renderPostVideos)renderPostVideos()}
-function fileRow(f){const p=f.probe||{};const meta=[p.width?p.width+"×"+p.height:"",p.duration?fmt(p.duration):"",
- (f.size/1048576).toFixed(2)+" MB"].filter(Boolean).join(" · ");
- const isVid=!!p.has_video, orig=f.variant==="original";
- const dlBtn=orig?`<a class="dl secondary" href="${f.download_url}" download>Bản gốc</a>`
-  :saveBtnHtml(f.download_url,f.name,isVid?"Lưu vào Ảnh":"Lưu / chia sẻ file");
- const conv=f.needs_iphone?`<button onclick="convertIphone('${f.id}')">Chuyển iPhone</button>`:"";
- const note=f.needs_iphone?`<br><small class="warn">Bản này iPhone có thể không phát/lưu — bấm Chuyển iPhone.</small>`:"";
- return `<div class="file"><div class="filerow">${thumbHtml(f,`preview('${f.id}')`)}
-  <div class="fileinfo"><b>${dispName(f)}</b><small>${meta}</small>${note}</div></div>
-  <div class="filebtns"><button class="ghost" onclick="preview('${f.id}')">${f.is_audio?"♪ Nghe":"▶ Xem"}</button>${conv}${dlBtn}${delBtnHtml(f)}</div></div>`}
-function renderFiles(){$("files").innerHTML=
- (uploads.length?"<h4>File đã tải lên</h4>"+uploads.map(fileRow).join(""):"<p class='sub'>Chưa có file nào.</p>")+
- (outputs.length?"<h4>Kết quả</h4>"+outputs.map(fileRow).join(""):"")}
-function renderOrder(){const byId=Object.fromEntries([...uploads,...outputs].map(f=>[f.id,f]));
- const total=order.reduce((a,id)=>a+((byId[id]?.probe?.duration)||1),0)||1;
- $("timeline").innerHTML=order.map((id,i)=>{const f=byId[id];if(!f)return"";
-  const w=Math.max(10,((f.probe?.duration||1)/total*100));
-  const bg=f.thumb_url?`background-image:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('${f.thumb_url}')`:"";
-  return `<div class="clip" draggable="true" data-i="${i}" style="flex:0 0 ${w}%;${bg}"
-   ondragstart="dragStart(event,${i})" ondragover="event.preventDefault()" ondrop="dropClip(event,${i})"
-   onclick="preview('${f.id}')">${f.is_audio?"♪":"▶"} ${i+1}<br>${fmt(f.probe?.duration)}<br><button type="button" class="delbtn small" style="min-height:44px;margin-top:4px" data-id="${esc(f.id)}" data-name="${dispName(f)}" onclick="event.stopPropagation();deleteFileBtn(this)">🗑 Xoá</button></div>`}).join("")||"<span class='sub'>Chưa có đoạn nào.</span>";
- $("order").innerHTML=order.map((id,i)=>{const f=byId[id];return f?`<div class="file"><div class="filerow">
-  ${thumbHtml(f,`preview('${f.id}')`,true)}
-  <div class="fileinfo"><b>${i+1}. ${dispName(f)}</b><small>${f.probe?.duration?fmt(f.probe.duration):""}</small></div></div>
-  <div class="filebtns"><button class="ghost" onclick="move(${i},-1)">↑ Đưa lên</button>
-  <button class="ghost" onclick="move(${i},1)">↓ Đưa xuống</button>
-  <button class="ghost" onclick="order.splice(${i},1);renderOrder()">Bỏ chọn</button>
-  ${delBtnHtml(f)}</div></div>`:""}).join("");
- const strip=$("processInputs");if(strip)strip.innerHTML=order.map((id,i)=>{const f=byId[id];if(!f)return"";
-  const inner=f.thumb_url?`<img loading="lazy" src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}">`
-   :`<span class="audiobox">${f.is_audio?"♪":"▣"}</span>`;
-  return `<figure>${inner}<figcaption>${i+1}. ${dispName(f)}</figcaption>${delBtnHtml(f,true)}</figure>`}).join("")
-  ||"<span class='sub'>Chưa chọn file nào.</span>"}
-let dragI=null;function dragStart(e,i){dragI=i}
-function dropClip(e,i){e.preventDefault();const[m]=order.splice(dragI,1);order.splice(i,0,m);renderOrder()}
-function move(i,d){const j=i+d;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];renderOrder()}
-
-
-// Lưu thẳng vào Ảnh (Sưu tập) trên iPhone qua Web Share API:
-// tải file theo từng đoạn hiện %, rồi mở bảng chia sẻ iOS có "Lưu Video".
-const _shareBlobs={};
-function saveBtnHtml(url,name,label){
- return `<button type="button" class="savephotos" data-url="${esc(url)}" data-name="${esc(name)}" onclick="saveToPhotos(this)">${label||"Lưu vào Ảnh"}</button>
- <a class="dl secondary" href="${esc(url)}" download>Tải file</a>`;
-}
-async function shareFileNow(file){
- if(!(navigator.canShare&&navigator.canShare({files:[file]})))return false;
- await navigator.share({files:[file],title:file.name});
- return true;
-}
-async function saveToPhotos(btn){
- const url=btn.dataset.url,name=btn.dataset.name||"video.mp4";
- const old=btn.textContent;
- // Lần bấm 2: file đã tải xong, chia sẻ ngay trong cử chỉ chạm mới
- if(_shareBlobs[url]){
-  try{ if(await shareFileNow(_shareBlobs[url])){btn.textContent="Đã mở bảng lưu vào Ảnh";return;} }
-  catch(e){ if(e.name==="AbortError"){btn.textContent=old;return;} }
- }
- if(!(navigator.share&&navigator.canShare)){
-  btn.insertAdjacentHTML("afterend",`<p class="sub">Trình duyệt này chưa hỗ trợ lưu thẳng vào Ảnh. Bấm “Tải file”, mở file rồi chọn Chia sẻ → Lưu Video.</p>`);
-  return;
- }
- const ctrl=new AbortController();
- const cancel=document.createElement("button");
- cancel.type="button";cancel.className="danger";cancel.textContent="Hủy lưu";
- cancel.onclick=()=>ctrl.abort();btn.after(cancel);
- btn.disabled=true;
- try{
-  const resp=await fetch(url,{signal:ctrl.signal});
-  if(!resp.ok)throw new Error("Không tải được file ("+resp.status+")");
-  const total=+resp.headers.get("Content-Length")||0;
-  const reader=resp.body.getReader();const chunks=[];let got=0;
-  while(true){const{done,value}=await reader.read();if(done)break;
-   chunks.push(value);got+=value.length;
-   btn.textContent=total?`Đang chuẩn bị lưu… ${Math.min(100,Math.round(got/total*100))}%`
-                        :`Đang chuẩn bị lưu… ${(got/1048576).toFixed(1)} MB`;}
-  const type=name.toLowerCase().endsWith(".mp3")?"audio/mpeg":
-             /\.(jpg|jpeg)$/i.test(name)?"image/jpeg":"video/mp4";
-  const file=new File(chunks,name,{type});
-  _shareBlobs[url]=file;
-  btn.disabled=false;cancel.remove();
-  try{
-   if(await shareFileNow(file)){btn.textContent="Đã mở bảng lưu vào Ảnh — chọn Lưu Video";return;}
-   throw new Error("unsupported");
-  }catch(e){
-   if(e.name==="AbortError"){btn.textContent=old;return;}
-   // iOS hết hạn cử chỉ chạm sau khi tải lâu: bấm lại là lưu ngay
-   btn.textContent="Bấm để lưu vào Ảnh";
-  }
- }catch(e){
-  btn.disabled=false;cancel.remove();
-  btn.textContent=e.name==="AbortError"?old:"Chưa lưu được — bấm thử lại";
-  if(e.name!=="AbortError")btn.insertAdjacentHTML("afterend",
-   `<p class="sub">Chưa lưu thẳng được (${esc(e.message)}). Bấm “Tải file”, mở file rồi chọn Chia sẻ → Lưu Video.</p>`);
- }
-}
-
-async function playPreview(box,f,autoplay){
- const poster=f.thumb_url?`<img src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}" style="width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:14px">`:"";
- box.innerHTML=poster+`<p class="sub">Đang tải bản xem trước…</p>`;
- try{
-  for(let i=0;i<120;i++){
-   const d=await api("/api/preview/"+f.id);
-   if(d.state==="ready"){
-    box.innerHTML=`<video controls ${autoplay?"autoplay":""} playsinline preload="auto" ${f.thumb_url?`poster="${esc(f.thumb_url)}"`:""} src="${esc(d.url)}"></video>`;
-    const v=box.querySelector("video"); if(v&&autoplay)v.play().catch(()=>{});
-    return;
-   }
-   await new Promise(r=>setTimeout(r,700));
-  }
-  box.innerHTML=poster+`<p class="warn">Bản xem trước tải hơi lâu, bấm Xem video lại giúp em.</p>`;
- }catch(e){box.innerHTML=poster+`<p class="err">${esc(e.message)}</p>`}
-}
-function preview(id){const f=[...uploads,...outputs].find(x=>x.id===id)||(window._histOutputs||{})[id];if(!f)return;
- window._previewId=id;
- const ext=f.name.split(".").pop().toLowerCase();
- if(["mp4","mov","webm","m4v","mkv"].includes(ext)){
-   $("preview").innerHTML=`<div id="previewPlayer"></div>
-   <p><b>${dispName(f)}</b></p>
-   ${f.needs_iphone?`<p class="warn">Bản gốc iPhone không lưu trực tiếp được, xem trước bằng bản nhẹ; bấm Chuyển iPhone để lưu vào Ảnh.</p>
-   <div class="filebtns"><button onclick="convertIphone('${f.id}')">Chuyển iPhone</button>
-   <a class="dl secondary" href="${f.download_url}" download>Bản gốc</a>${delBtnHtml(f)}</div>`
-   :`<div class="filebtns">${saveBtnHtml(f.download_url,f.name,"Lưu vào Ảnh")}${delBtnHtml(f)}</div>`}`;
-   playPreview($("previewPlayer"),f,true);}
- else if(["mp3","wav","m4a","aac","ogg"].includes(ext))
-  $("preview").innerHTML=`<div class="filerow">${thumbHtml(f,"")}<div class="fileinfo"><b>${dispName(f)}</b><small>Âm thanh</small></div></div><audio controls src="${f.url}"></audio>
-   <div class="filebtns"><a class="dl" href="${f.download_url}" download>Tải âm thanh</a>${delBtnHtml(f)}</div>`;
- else $("preview").innerHTML=`<img src="${f.url}" alt="${dispName(f)}" style="width:100%;border-radius:14px"><p><b>${dispName(f)}</b></p>
-   <div class="filebtns"><a class="dl" href="${f.download_url}" download>Tải ảnh</a>${delBtnHtml(f)}</div>`;
- $("preview").scrollIntoView({behavior:"smooth"})}
-$("uploadBtn").onclick=async()=>{const fs=$("picker").files;if(!fs.length){$("upMsg").textContent="Hãy chọn file trước.";return}
- const fd=new FormData();for(const f of fs)fd.append("files",f);
- $("upMsg").textContent="Đang tải lên…";
- try{const d=await api("/api/upload",{method:"POST",body:fd});
-  order.push(...d.files.map(f=>f.id));$("upMsg").textContent="Đã tải "+d.files.length+" file.";loadFiles();
- }catch(e){$("upMsg").innerHTML="<span class='err'>"+e.message+"</span>"}};
-function params(){const v=id=>$(id).value;const num=id=>v(id)===""?null:parseFloat(v(id));
- return{start:num("p_start")||0,end:num("p_end"),crossfade:num("p_crossfade"),
- music_volume:num("p_music_volume"),original_volume:num("p_original_volume"),
- speed:num("p_speed"),ratio:v("p_ratio"),kind:v("p_kind"),at:num("p_at"),
- position:v("p_position"),size_percent:num("p_size_percent"),opacity:num("p_opacity"),preset:true,
- music_id:selectedMusic?selectedMusic.file_id:null}}
-async function submitJob(){try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({type:$("op").value,inputs:order,params:params()})});
-  currentJob=j.id;pollJob();
- }catch(e){$("jobBox").innerHTML="<p class='err'>"+e.message+"</p>"}}
-$("runBtn").onclick=async()=>{if(!order.length){alert("Hãy tải file lên trước.");return}
- const op=$("op").value;
- const wantSuggest=(op==="merge_videos"||(op==="export"&&$("p_kind").value==="video"))
-  &&!selectedMusic&&mp3Tracks.length;
- const key=op+"|"+order.join(",");
- if(wantSuggest&&declinedMergeKey!==key){
-  suggestMusicSheet(()=>submitJob(),()=>{declinedMergeKey=key;submitJob()});
-  return}
- submitJob()};
-async function pollJob(){clearTimeout(poller);if(!currentJob)return;
- const j=await api("/api/jobs/"+currentJob);
- const st=j.status_label||"Đang xử lý";
- $("jobBox").innerHTML=`<p><b>${esc(j.type_label||"Xử lý")}</b> · ${esc(j.stage||st)} · ${j.progress||0}%</p>
-  <div class="bar"><i style="width:${j.progress||0}%"></i></div>
-  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelJob()">Hủy tác vụ</button></p>`:`<p>${delJobBtnHtml(j)}</p>`}
-  ${j.error?`<p class="err">${j.error}</p>`:""}
-  ${j.warning?`<p class="warn">${j.warning}</p>`:""}
-  ${(j.mp3_library_saved||[]).length?`<p class="ok">♪ Đã tự lưu vào Kho MP3: ${j.mp3_library_saved.map(esc).join(", ")}</p>`:""}
-  ${(j.outputs||[]).map(o=>outputCard(o)).join("")}`;
- if(["queued","running"].includes(j.status))poller=setTimeout(pollJob,700);
- else{loadFiles();loadMp3Library()}}
-async function cancelJob(){await api("/api/jobs/"+currentJob+"/cancel",{method:"POST"});pollJob()}
-function outputCard(o){return `<div class="file"><div class="filerow">${thumbHtml(o,`preview('${o.id}')`)}
- <div class="fileinfo"><b>${dispName(o)}</b>
- <small>${[o.probe?.duration?fmt(o.probe.duration):"",o.size?(o.size/1048576).toFixed(2)+" MB":"",o.variant==="original"?"Bản gốc":o.variant==="iphone"?"Bản iPhone":""].filter(Boolean).join(" · ")}</small></div></div>
- <div class="filebtns"><button class="ghost" onclick="preview('${o.id}')">${o.is_audio?"♪ Nghe":"▶ Xem"}</button>
- ${o.needs_iphone&&o.variant!=="iphone"?`<button onclick="convertIphone('${o.id}')">Chuyển iPhone</button>`:""}
- ${outButtons(o)}${delBtnHtml(o)}</div></div>`}
-function histCard(j){const outs=j.outputs||[];
- const main=outs.find(o=>o.variant!=="original")||outs[0];
- const meta=[j.type_label||"Tác vụ",new Date(j.created_at*1000).toLocaleString("vi-VN"),
-  main?.probe?.duration?fmt(main.probe.duration):"",
-  main?.size?(main.size/1048576).toFixed(2)+" MB":""].filter(Boolean).join(" · ");
- const badgeCls=["done","running","queued","failed","interrupted","cancelled"].includes(j.status)?j.status:"running";
- const playerId="hp-"+j.id;
- const thumb=main?thumbHtml(main,`toggleHistPlayer('${playerId}','${main.id}')`)
-  :`<div class="thumbwrap audio"><span>${j.status==="failed"?"!":"…"}</span>${esc(j.status_label||"")}</div>`;
- const convOut=outs.find(o=>o.needs_iphone&&o.variant!=="iphone");
- const btns=outs.filter(o=>o.variant!=="original").map(o=>outButtons(o)).join("")
-  +(convOut?`<button onclick="convertIphone('${convOut.id}')">Chuyển iPhone</button>`:"")
-  +outs.filter(o=>o.variant==="original").map(o=>outButtons(o)).join("")
-  +(main?delBtnHtml(main):"");
- return `<div class="file"><div class="filerow">${thumb}
-  <div class="fileinfo"><b>${esc(j.title||"Video")}</b>
-  <small>${esc(meta)}</small><br>
-  <span class="badge ${badgeCls}">${esc(j.status_label||"Đang xử lý")}${["running","queued"].includes(j.status)?" · "+(j.progress||0)+"%":""}</span></div></div>
-  ${["running","queued"].includes(j.status)?`<div class="bar"><i style="width:${j.progress||0}%"></i></div>`:""}
-  ${j.stage?`<div class="sub">${esc(j.stage)}</div>`:""}
-  <div class="inlineplayer" id="${playerId}"></div>
-  ${j.error?`<div class="err">${esc(j.error.slice(0,300))}</div>`:""}
-  ${j.warning?`<div class="warn">${esc(j.warning)}</div>`:""}
-  ${main?`<div class="filebtns"><button class="ghost" onclick="toggleHistPlayer('${playerId}','${main.id}')">${main.is_audio?"♪ Nghe":"▶ Xem"}</button>${btns}</div>`:""}
-  <div class="filebtns" style="margin-top:8px">${delJobBtnHtml(j)}</div>
- </div>`}
-function toggleHistPlayer(pid,fileId){const box=$(pid);if(!box)return;
- if(box.innerHTML){box.innerHTML="";return}
- const all=[...uploads,...outputs];let f=all.find(x=>x.id===fileId);
- if(!f){ // file lịch sử cũ: dựng từ lịch sử đã tải
-   f=(window._histOutputs||{})[fileId]}
- if(!f)return;
- if(f.is_audio)box.innerHTML=`<audio controls autoplay src="${f.url}"></audio>`;
- else if((f.probe?.has_video)||/\.(mp4|mov|m4v|webm)$/i.test(f.name||""))
-  playPreview(box,f,true);
- else box.innerHTML=`<img src="${f.url}" alt="${dispName(f)}" style="width:100%;border-radius:14px">`;
- box.scrollIntoView({behavior:"smooth",block:"nearest"})}
-async function loadHistory(){try{const d=await api("/api/history");
- window._histOutputs={};d.jobs.forEach(j=>(j.outputs||[]).forEach(o=>window._histOutputs[o.id]=o));
- $("history").innerHTML=d.jobs.length?d.jobs.map(histCard).join("")
- :"<p class='sub'>Chưa có dự án nào. Tải file lên hoặc dán link video để bắt đầu.</p>"}catch(e){}}
-$("cleanBtn").onclick=async()=>{const d=await api("/api/cleanup",{method:"POST"});
- alert("Đã dọn "+d.cleaned_temp+" mục tạm. File của bạn và kết quả vẫn giữ nguyên.")};
-
-let dlMeta=null,dlJob=null,dlPoller=null;
-$("dlProbeBtn").onclick=async()=>{const url=$("dl_url").value.trim();
- if(!url){$("dlMeta").innerHTML="<p class='err'>Hãy dán link video trước.</p>";return}
- $("dlMeta").innerHTML="<p>Đang kiểm tra video…</p>";
- try{const d=await api("/api/download/probe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
-  dlMeta=d.meta;const m=dlMeta;
-  const size=m.filesize_approx?" · khoảng "+(m.filesize_approx/1048576).toFixed(1)+" MB":"";
-  const res=m.width?" · "+m.width+"×"+m.height:"";
-  $("dlMeta").innerHTML=`${m.thumbnail?`<img src="${esc(m.thumbnail)}" style="width:100%;border-radius:10px;margin-top:10px">`:""}
-   <p><b>${esc(m.title)}</b><br><small>${esc(m.platform)} · ${m.duration?fmt(m.duration):"?"}${res}${size}${m.uploader?" · "+esc(m.uploader):""}</small></p>
-   <p><button type="button" class="delbtn" style="width:auto" onclick="dlMeta=null;$('dlMeta').innerHTML='';$('dl_url').value=''">🗑 Xoá link này</button></p>`;
- }catch(e){$("dlMeta").innerHTML="<p class='err'>"+esc(e.message)+"</p>"}};
-$("dlBtn").onclick=async()=>{const url=$("dl_url").value.trim();
- if(!url){$("dlBox").innerHTML="<p class='err'>Hãy dán link video trước.</p>";return}
- try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({type:"download",inputs:[],params:{url,quality:$("dl_quality").value}})});
-  dlJob=j.id;pollDl();
- }catch(e){$("dlBox").innerHTML="<p class='err'>"+esc(e.message)+"</p>"}};
-async function pollDl(){clearTimeout(dlPoller);if(!dlJob)return;
- const j=await api("/api/jobs/"+dlJob);
- const st=j.status_label||"Đang tải";
- $("dlBox").innerHTML=`<p><b>${j.stage||st}</b> · ${j.progress||0}%</p>
-  <div class="bar"><i style="width:${j.progress||0}%"></i></div>
-  ${["queued","running"].includes(j.status)?`<p><button class="danger" onclick="cancelDl()">Hủy tải</button></p>`:`<p>${delJobBtnHtml(j)}</p>`}
-  ${j.error?`<p class="err">${esc(j.error)}</p>`:""}
-  ${j.warning?`<p class="warn">${esc(j.warning)}</p>`:""}
-  ${(j.outputs||[]).map(o=>outputCard(o)+`
-   ${o.variant==="original"?"":`<div class="filebtns" style="margin-top:8px"><button onclick="handoff('${o.id}','trim')">Đưa vào cắt</button>
-   <button onclick="handoff('${o.id}','merge_videos')">Đưa vào ghép</button>
-   <button onclick="handoff('${o.id}','extract_mp3')">Tách MP3</button>
-   <button onclick="handoff('${o.id}','mix_audio')">Thêm nhạc nền</button>
-   <button class="ghost" onclick="analyzeHook()">Phân tích đối thủ bằng AI</button></div>`}`).join("")}`;
- if(["queued","running"].includes(j.status))dlPoller=setTimeout(pollDl,700);
- else{loadFiles();loadMp3Library()}}
-async function cancelDl(){await api("/api/jobs/"+dlJob+"/cancel",{method:"POST"});pollDl()}
-function handoff(id,op){if(!order.includes(id))order.push(id);
- $("op").value=op;renderOrder();
- document.querySelectorAll("section.card")[3].scrollIntoView({behavior:"smooth"});
- alert("Đã đưa file vào mục Xử lý. Kiểm tra thông số rồi bấm Bắt đầu xử lý.")}
-function analyzeHook(){alert("Phân tích nội dung đối thủ bằng AI cần kết nối Gemini/Mekong hiện có của sếp. Module tải video đã sẵn sàng đưa file vào; em không giả kết quả phân tích và không tiêu credit Ultra.")}
-
-function firstDuration(){const f=[...uploads,...outputs].find(x=>x.id===order[0]);return f?.probe?.duration||0}
-function lastFrame(){if(!order.length){alert("Hãy tải file lên trước.");return}
- const d=firstDuration();$("op").value="extract_frame";
- $("p_at").value=d>0.2?(d-0.1).toFixed(1):0;
- alert("Đã đặt trích khung hình cuối"+(d?" tại giây "+$("p_at").value:"")+". Bấm Bắt đầu xử lý để lấy ảnh khung cuối.")}
-function aiContinue(){lastFrame();
- alert("Nối cảnh AI: sau khi trích khung hình cuối, tải ảnh đó về và dùng làm khung hình đầu (start frame) trong Google Flow / Mekong để tạo cảnh tiếp nối. Tool không tự tạo AI và không tiêu credit.")}
-
-// ---- Đăng bài 5 nền tảng ----
-let postConns=[],postList=[],selectedPostVideo=null,selectedPostPhotos=[];
-const PLAT_LABEL={facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",instagram:"Instagram",zalo:"Zalo"};
-const RAILWAY_VARS_URL="https://railway.com/project/34a663fc-077e-4ddd-9cdc-8b5440de2f5d/service/7052217a-fb3f-482f-9807-37ea3e01ecd6/variables?environmentId=eeec443b-33c4-4227-840a-1f3c613af9d1";
-const CONNECT_INFO={
- facebook:{url:"https://business.facebook.com/",steps:["Bấm nút Kết nối Facebook, đăng nhập đúng tài khoản quản lý Fanpage.","Kiểm tra Fanpage muốn đăng Reels đã hiện trong Meta Business.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin Fanpage vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
- instagram:{url:"https://www.instagram.com/accounts/login/",steps:["Bấm nút Kết nối Instagram, đăng nhập tài khoản Instagram muốn đăng Reels.","Đảm bảo tài khoản là Business/Creator và đã nối với Fanpage Facebook.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin Instagram vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
- youtube:{url:"https://studio.youtube.com/",steps:["Bấm nút Kết nối YouTube, đăng nhập Google đúng kênh muốn đăng Shorts/video.","Kiểm tra đúng tên kênh trong YouTube Studio.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin kênh YouTube vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
- tiktok:{url:"https://www.tiktok.com/login",steps:["Bấm nút Kết nối TikTok, đăng nhập đúng tài khoản TikTok muốn đăng.","TikTok cần app đăng bài được duyệt thì tool mới đăng tự động được.","Bấm nút điền thông tin kết nối bên dưới, điền thông tin TikTok vào trang đó rồi quay lại tool tải lại trang để kiểm tra."]},
- zalo:{url:"https://chat.zalo.me/",steps:["Bấm nút Kết nối Zalo để mở Zalo Web.","Quét mã QR bằng Zalo trên điện thoại để đăng nhập.","Zalo chưa cho tool đăng bài tự động chính thức, tool sẽ báo rõ và không giả đã đăng."]}};
-function postBadge(st){const m={queued:["wait","Chờ đăng"],posting:["wait","Đang đăng"],done:["ok","Đã đăng"],failed:["err","Lỗi"],cancelled:["grey","Huỷ"]};
- const x=m[st]||["grey",st];return `<span class="badge ${x[0]}">${x[1]}</span>`}
-async function loadPosts(){try{const d=await api("/api/posts");
- postConns=d.connections||[];postList=d.posts||[];
- $("postConnections").innerHTML=postConns.map(c=>{const ci=CONNECT_INFO[c.id]||{};return `<div class="platrow"><div class="connectbox">
-  <b>${esc(c.label)}</b> ${c.connected?'<span class="badge ok">Đã kết nối</span>':'<span class="badge err">'+esc(c.status)+'</span>'}
-  ${c.connected?"":`<br><small>${esc(c.guide)}</small>
-  <ol class="connectsteps">${(ci.steps||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
-  <div class="connectbtns">
-  <a class="dl" href="${esc(ci.url||"#")}" target="_blank" rel="noopener">Kết nối ${esc(c.label)}</a>
-  <a class="dl secondary" href="${RAILWAY_VARS_URL}" target="_blank" rel="noopener">Mở trang điền thông tin kết nối</a>
-  </div>
-  <small>Không nhập mật khẩu vào tool. Chỉ đăng nhập trên trang chính thức của ${esc(c.label)}.</small>`}</div></div>`}).join("");
- $("postPlatforms").innerHTML=postConns.map(c=>`<label class="platrow">
-  <input type="checkbox" class="postPlat" value="${c.id}" ${c.connected?"checked":""}>
-  <span style="flex:1"><b>${esc(c.label)}</b><br><small>${c.connected?"Đã kết nối":esc(c.status)}</small></span></label>`).join("");
- renderPostVideos();renderPostQueue();
-}catch(e){$("postConnections").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}}
-function renderPostVideos(){const vids=[...outputs,...uploads].filter(f=>f.probe?.has_video||/\.(jpe?g|png|webp)$/i.test(f.name));
- if(selectedPostVideo&&!vids.some(f=>f.id===selectedPostVideo))selectedPostVideo=null;
- if(!selectedPostVideo&&vids.length)selectedPostVideo=vids[0].id;
- $("postVideos").innerHTML=vids.map(f=>`<button type="button" class="postvid ${(f.id===selectedPostVideo||selectedPostPhotos.includes(f.id))?"sel":""}"
-  onclick="selectPostVideo('${f.id}')" aria-label="Chọn ${dispName(f)}">
-  ${f.thumb_url?`<img loading="lazy" src="${esc(f.thumb_url)}" alt="Hình video ${dispName(f)}" style="width:84px;height:120px;object-fit:cover;border-radius:10px">`:"▶"}
-  <br><small>${dispName(f)}<br>${fmt(f.probe?.duration)}</small></button>`).join("")
-  ||"<span class='sub'>Chưa có video. Tải video lên ở mục 1 hoặc tải mới ngay tại đây.</span>";
- const f=vids.find(x=>x.id===selectedPostVideo);
- const photos=selectedPostPhotos.map(id=>vids.find(x=>x.id===id)).filter(Boolean);
- $("postPreview").innerHTML=photos.length?photos.map(x=>`<img src="${esc(x.url)}" alt="Ảnh đã chọn" style="width:31%;border-radius:10px;margin:2px">`).join("")
-  :f?`<video controls playsinline preload="metadata" ${f.thumb_url?`poster="${esc(f.thumb_url)}"`:""}
-  src="${esc(f.url)}" style="width:100%;max-height:420px;border-radius:14px;background:#000"></video>`:"";
- if(f&&!$("postTitle").value)$("postTitle").value=f.display_name||"";
- const w=f?.probe?.width||0,h=f?.probe?.height||0,dur=f?.probe?.duration||0;
- const notVertical=w&&h&&(w/h>0.65), tooLong=dur>180;
- $("postFormatWarn").innerHTML=(f&&(notVertical||tooLong))?
-  `<div class="platrow"><span style="flex:1"><b class="err">Video chưa hợp Reels:</b>
-   ${notVertical?`khung ${w}×${h} chưa dọc 9:16. `:""}${tooLong?`dài ${fmt(dur)}, Reels/Shorts nên dưới 3 phút. `:""}
-   </span><button class="primary" onclick="cropForReels()">Cắt 9:16 ngay</button></div>`:""}
-async function cropForReels(){if(!selectedPostVideo)return;
- $("postMsg").textContent="Đang cắt khung dọc 9:16…";
- try{const j=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({type:"crop",inputs:[selectedPostVideo],params:{ratio:"9:16"}})});
-  const timer=setInterval(async()=>{try{const d=await api("/api/jobs/"+j.id);
-   if(d.status==="done"){clearInterval(timer);await loadFiles();
-    const out=(d.outputs||[]).find(o=>o.variant!=="original")||(d.outputs||[])[0];
-    if(out)selectedPostVideo=out.id;renderPostVideos();
-    $("postMsg").textContent="Đã cắt dọc 9:16, sẵn sàng đăng Reels."}
-   else if(["failed","cancelled","interrupted"].includes(d.status)){clearInterval(timer);
-    $("postMsg").innerHTML="<span class='err'>Cắt 9:16 lỗi: "+esc(d.error||d.status)+"</span>"}}
-  catch(e){clearInterval(timer);alert(e.message)}},2000);
- }catch(e){alert(e.message)}}
-function selectPostVideo(id){const f=[...outputs,...uploads].find(x=>x.id===id);
- const isImg=f&&/\.(jpe?g|png|webp)$/i.test(f.name);
- if(isImg){selectedPostVideo=null;
-  selectedPostPhotos=selectedPostPhotos.includes(id)?selectedPostPhotos.filter(x=>x!==id):[...selectedPostPhotos,id];
-  if(selectedPostPhotos.length&&!["photo","story"].includes($("postFormat").value))$("postFormat").value="photo";
- }else{selectedPostPhotos=[];selectedPostVideo=id;
-  if(["photo","story"].includes($("postFormat").value))$("postFormat").value="reels"}
- renderPostVideos()}
-function renderPostQueue(){
- $("postQueue").innerHTML=postList.map(p=>`<div class="file"><div class="filerow">
-  ${p.thumb_url?`<img loading="lazy" src="${esc(p.thumb_url)}" alt="Hình video" style="width:72px;height:100px;object-fit:cover;border-radius:10px">`:'<div class="thumbwrap audio"><span>▶</span>Video</div>'}
-  <div class="fileinfo"><b>${esc(p.title||p.display_name||"Video")}</b>
-  <small>${new Date(p.schedule_at*1000).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}</small>
-  ${postBadge(p.status)}</div></div>
-  ${p.platforms.map(pl=>{const r=p.results?.[pl]||{};return `<div class="platrow"><span style="flex:1">
-   <b>${PLAT_LABEL[pl]||pl}${p.format!=="video"?" Reels":""}</b> ${r.status==="done"&&p.format!=="video"?'<span class="badge ok">Đã đăng Reels</span>':postBadge(r.status||"queued")}
-   ${r.url?`<br><a href="${esc(r.url)}" target="_blank" rel="noopener">Mở bài đã đăng</a>`:""}
-   ${r.error?`<br><small class="err">${esc(r.error)}</small>`:""}</span></div>`}).join("")}
-  <div class="filebtns">
-  ${p.status==="queued"?`<button class="ghost" onclick="postAction('${p.id}','cancel')">Huỷ lịch</button>
-   <button class="ghost" onclick="reschedulePost('${p.id}')">Đổi giờ</button>`:""}
-  ${["failed","cancelled"].includes(p.status)?`<button class="primary" onclick="postAction('${p.id}','retry')">Thử đăng lại</button>
-   <button class="ghost" onclick="reschedulePost('${p.id}')">Đổi giờ</button>`:""}
-  ${p.status!=="posting"?`<button type="button" class="delbtn" onclick="deletePost('${p.id}')">🗑 Xoá</button>`:""}
-  </div></div>`).join("")||"<p class='sub'>Chưa có bài nào trong hàng đợi.</p>"}
-async function postAction(id,action){try{await api(`/api/posts/${id}/${action}`,{method:"POST"});loadPosts()}
- catch(e){alert(e.message)}}
-async function deletePost(id){if(!confirm("Xoá bài đăng này khỏi hàng đợi?"))return;postAction(id,"delete")}
-async function reschedulePost(id){const v=prompt("Nhập giờ đăng mới (YYYY-MM-DD HH:MM, giờ Việt Nam):");
- if(!v)return;const t=new Date(v.replace(" ","T")+":00+07:00");
- if(isNaN(t))return alert("Giờ chưa đúng định dạng.");
- try{await api(`/api/posts/${id}/reschedule`,{method:"POST",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({schedule_at:t.getTime()/1000})});loadPosts()}catch(e){alert(e.message)}}
-$("postUploadBtn").onclick=async()=>{const files=$("postPicker").files;
- if(!files.length)return alert("Chọn video trước đã sếp.");
- const fd=new FormData();[...files].forEach(f=>fd.append("files",f));
- $("postMsg").textContent="Đang tải video lên…";
- try{const d=await api("/api/upload",{method:"POST",body:fd});
-  await loadFiles();if(d.files?.length){const imgs=d.files.filter(f=>/\.(jpe?g|png|webp)$/i.test(f.name));if(imgs.length===d.files.length){selectedPostPhotos=imgs.map(f=>f.id);selectedPostVideo=null;$('postFormat').value='photo'}else selectedPostVideo=d.files[0].id}
-  renderPostVideos();$("postMsg").textContent="Đã tải video lên."}
- catch(e){$("postMsg").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}};
-$("postBtn").onclick=async()=>{
- const fileIds=selectedPostPhotos.length?selectedPostPhotos:(selectedPostVideo?[selectedPostVideo]:[]);
- if(!fileIds.length)return alert("Chưa chọn video hoặc ảnh để đăng.");
- const platforms=[...document.querySelectorAll(".postPlat:checked")].map(x=>x.value);
- if(!platforms.length)return alert("Chưa chọn nền tảng nào.");
- let schedule_at=null;
- if($("postWhen").value==="schedule"){const v=$("postTime").value;
-  if(!v)return alert("Chọn ngày giờ đăng giúp em.");
-  schedule_at=new Date(v+":00+07:00").getTime()/1000;
-  if(schedule_at<Date.now()/1000-60)return alert("Giờ đăng đã qua, chọn giờ tương lai giúp em.")}
- const overrides={youtube:{title:$("postYtTitle").value},
-  facebook:{caption:$("postFbCaption").value},tiktok:{caption:$("postTtCaption").value},
-  instagram:{caption:$("postIgCaption").value}};
- $("postBtn").disabled=true;$("postMsg").textContent="Đang đưa vào hàng đợi…";
- try{await api("/api/posts",{method:"POST",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({file_id:fileIds[0],file_ids:fileIds,title:$("postTitle").value,
-   caption:$("postCaption").value,hashtags:$("postHashtags").value,
-   privacy:$("postPrivacy").value,format:$("postFormat").value,platforms,overrides,schedule_at})});
-  $("postMsg").textContent=schedule_at?"Đã hẹn giờ đăng.":"Đã đưa vào hàng đợi, đang đăng…";
-  loadPosts();setTimeout(loadPosts,4000);setTimeout(loadPosts,12000);
- }catch(e){$("postMsg").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}
- $("postBtn").disabled=false};
-setInterval(()=>{if(postList.some(p=>["queued","posting"].includes(p.status)))loadPosts()},15000);
-
-document.querySelectorAll("nav.bottomnav a").forEach(a=>a.addEventListener("click",()=>{
- 
-document.querySelectorAll("nav.bottomnav a").forEach(x=>x.classList.remove("active"));a.classList.add("active")}));
-function outButtons(o){const orig=o.variant==="original";
- return orig?`<a class="dl secondary" href="${o.download_url}" download>Bản gốc</a>`
- :saveBtnHtml(o.download_url,o.name,o.probe?.has_video?"Lưu vào Ảnh":"Lưu / chia sẻ file")}
-async function convertIphone(id){try{const j=await api("/api/jobs",{method:"POST",
- headers:{"Content-Type":"application/json"},
- body:JSON.stringify({type:"iphone_convert",inputs:[id],params:{}})});
- currentJob=j.id;$("sec-process").scrollIntoView({behavior:"smooth"});pollJob();
- }catch(e){alert(e.message)}}
-$("mp3UploadBtn").onclick=async()=>{const fs=$("mp3Picker").files;
- if(!fs.length){$("mp3Msg").textContent="Hãy chọn file MP3 trước.";return}
- const fd=new FormData();for(const f of fs)fd.append("files",f);
- $("mp3Msg").textContent="Đang tải vào kho…";
- try{const d=await api("/api/mp3-library/upload",{method:"POST",body:fd});
-  const dup=(d.skipped||[]).filter(s=>!s.error).length;
-  const bad=(d.skipped||[]).filter(s=>s.error);
-  $("mp3Msg").innerHTML=`Đã lưu ${d.saved.length} file vào kho.`+
-   (dup?` ${dup} file đã có trong kho nên không lưu trùng.`:"")+
-   (bad.length?` <span class='err'>${bad.map(s=>esc(s.title)+": "+esc(s.error)).join("; ")}</span>`:"");
-  loadMp3Library();
- }catch(e){$("mp3Msg").innerHTML="<span class='err'>"+esc(e.message)+"</span>"}};
-loadHealth();loadFiles();loadMp3Library();loadPosts();
+let S={connections:[],posts:[],files:[]},sel=new Set(),platsOn=new Set(),fmt='reels',when='now';
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(u,o){const r=await fetch(u,o);const d=await r.json().catch(()=>({}));
+ if(r.status===401){$('app').style.display='none';$('login').style.display='block';throw new Error('Chưa đăng nhập')}
+ if(!r.ok)throw new Error(d.error||d.message||'Có lỗi xảy ra');return d}
+async function login(){try{await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({password:$('pw').value})});location.reload()}
+ catch(e){$('loginmsg').className='msg errm';$('loginmsg').textContent=e.message}}
+function show(v,btn){document.querySelectorAll('aside button').forEach(b=>b.classList.remove('active'));
+ btn.classList.add('active');['compose','queue','connect','history'].forEach(x=>
+ $('view-'+x).style.display=x===v?'block':'none');refresh()}
+function setFmt(f){fmt=f;$('fmt-reels').classList.toggle('on',f==='reels');
+ $('fmt-video').classList.toggle('on',f==='video')}
+function setWhen(w){when=w;$('when-now').classList.toggle('on',w==='now');
+ $('when-sched').classList.toggle('on',w==='sched');$('schedbox').style.display=w==='sched'?'block':'none'}
+async function refresh(){try{S=await api('/api/state');$('login').style.display='none';
+ $('app').style.display='flex';render()}catch(e){}}
+function render(){renderFiles();renderPlats();renderConns();renderPosts()}
+function renderFiles(){$('files').innerHTML=S.files.map(f=>`<div class="file ${sel.has(f.id)?'sel':''}"
+ onclick="toggleFile('${f.id}')"><img src="${f.thumb_url}" loading="lazy">
+ <div class="nm">${f.kind==='photo'?'🖼':'🎬'} ${esc(f.name)}<br>${f.width?f.width+'×'+f.height+' · ':''}${(f.size/1048576).toFixed(1)} MB</div></div>`).join('')
+ ||'<div class="hint">Chưa có file. Tải video/ảnh lên ở trên.</div>';renderPreview()}
+function toggleFile(id){sel.has(id)?sel.delete(id):sel.add(id);renderFiles()}
+function renderPreview(){const f=S.files.find(x=>sel.has(x.id));
+ if(!f){$('pv').textContent='Chưa chọn video/ảnh.';$('pvmeta').textContent='';return}
+ $('pv').innerHTML=f.kind==='photo'?`<img src="${f.media_url}">`:`<video src="${f.media_url}" poster="${f.thumb_url}" controls playsinline></video>`;
+ $('pvmeta').textContent=f.name+(f.width?` · ${f.width}×${f.height}`:'')+
+  (fmt==='reels'&&f.kind==='video'&&f.width>f.height?' · ⚠ Video ngang, Reels cần dọc 9:16':'')}
+function renderPlats(){$('plats').innerHTML=S.connections.map(c=>`<div class="plat ${platsOn.has(c.id)?'on':''}"
+ onclick="togglePlat('${c.id}')"><b>${esc(c.label)}</b><br>
+ <span class="badge ${c.connected?'b-ok':'b-no'}">${esc(c.status)}</span></div>`).join('')}
+function togglePlat(id){platsOn.has(id)?platsOn.delete(id):platsOn.add(id);renderPlats()}
+async function upload(){const fs=$('up').files;if(!fs.length)return msg('upmsg','Chưa chọn file.',0);
+ const fd=new FormData();[...fs].forEach(f=>fd.append('files',f));
+ try{const d=await api('/api/upload',{method:'POST',body:fd});
+ d.files.forEach(f=>sel.add(f.id));msg('upmsg','Đã tải lên '+d.files.length+' file.',1);refresh()}
+ catch(e){msg('upmsg',e.message,0)}}
+function msg(id,t,ok){const m=$(id);m.className='msg '+(ok?'okm':'errm');m.textContent=t}
+async function submitPost(){try{
+ let sched=null;if(when==='sched'){if(!$('sched').value)throw new Error('Chưa chọn ngày giờ đăng.');
+  sched=new Date($('sched').value).getTime()/1000}
+ const d=await api('/api/posts',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({file_ids:[...sel],title:$('title').value,caption:$('caption').value,
+  hashtags:$('hashtags').value,privacy:$('privacy').value,format:fmt,
+  platforms:[...platsOn],schedule_at:sched})});
+ msg('postmsg',when==='sched'?'Đã hẹn giờ đăng. Xem ở mục Hàng chờ.':'Đã đưa vào hàng đăng, tool đang đăng.',1);
+ refresh()}catch(e){msg('postmsg',e.message,0)}}
+function postCard(p){const res=Object.entries(p.results||{}).map(([k,r])=>{
+ const lb=(S.connections.find(c=>c.id===k)||{}).label||k;
+ return `<div class="res">${esc(lb)}: ${r.status==='done'?`<span class="ok">Đã đăng${p.format==='reels'?' Reels':''}</span> <a href="${esc(r.url)}" target="_blank">Mở bài</a>`
+ :r.status==='failed'?`<span class="err">Lỗi: ${esc(r.error)}</span>`:'Chờ đăng'}</div>`}).join('');
+ return `<div class="card post"><img src="${p.thumb_url}"><div>
+ <b>${esc(p.title||p.display_name)}</b> <span class="badge ${p.status==='done'?'b-ok':p.status==='failed'?'b-no':'b-wait'}">${esc(p.status_label)}</span>
+ <div class="hint">${p.format==='reels'?'Reels/Shorts':'Đăng thường'} · ${new Date(p.schedule_at*1000).toLocaleString('vi-VN')}</div>${res}</div>
+ <div class="row" style="flex-direction:column;align-items:stretch">
+ ${p.status==='queued'?`<button class="btn blue small" onclick="act('${p.id}','reschedule')">Đổi giờ</button>
+ <button class="btn ghost small" onclick="act('${p.id}','cancel')">Huỷ lịch</button>`:''}
+ ${p.status==='failed'?`<button class="btn blue small" onclick="act('${p.id}','retry')">Thử đăng lại</button>`:''}
+ ${p.status!=='posting'?`<button class="btn ghost small" onclick="act('${p.id}','delete')">🗑 Xoá</button>`:''}
+ </div></div>`}
+function renderPosts(){const q=S.posts.filter(p=>['queued','posting'].includes(p.status));
+ const h=S.posts.filter(p=>!['queued','posting'].includes(p.status));
+ $('queue').innerHTML=q.map(postCard).join('')||'<div class="card">Chưa có bài nào đang chờ.</div>';
+ $('history').innerHTML=h.map(postCard).join('')||'<div class="card">Chưa có lịch sử.</div>'}
+async function act(id,a){try{let body=null;
+ if(a==='delete'&&!confirm('Xoá bài này khỏi hàng chờ/lịch sử?'))return;
+ if(a==='cancel'&&!confirm('Huỷ lịch đăng bài này?'))return;
+ if(a==='reschedule'){const v=prompt('Giờ đăng mới (VD 2026-12-15T19:00):');
+  if(!v)return;body=JSON.stringify({schedule_at:new Date(v).getTime()/1000})}
+ await api(`/api/posts/${id}/${a}`,{method:'POST',headers:{'Content-Type':'application/json'},body});
+ refresh()}catch(e){alert(e.message)}}
+function renderConns(){$('conns').innerHTML=S.connections.map(c=>`<div class="card">
+ <h3>${esc(c.label)} <span class="badge ${c.connected?'b-ok':'b-no'}">${esc(c.status)}</span></h3>
+ <div class="hint">${esc(c.guide)}</div>${esc(c.source_note||'')}
+ ${(c.fields||[]).map(f=>`<label>${esc(f.label)}${f.saved_in_tool?' (đã lưu, dán mới để đổi)':''}</label>
+ <input type="${f.secret?'password':'text'}" id="conn-${c.id}-${f.env}" autocomplete="off"
+ placeholder="${esc(f.hint)}">`).join('')}
+ <div class="msg" id="connmsg-${c.id}"></div><div class="row" style="margin-top:14px">
+ ${c.fields&&c.fields.length?`<button class="btn small" onclick="saveConn('${c.id}')">Lưu kết nối</button>
+ <button class="btn blue small" onclick="testConn('${c.id}')">Kiểm tra kết nối</button>`:''}
+ ${c.can_delete?`<button class="btn ghost small" onclick="delConn('${c.id}')">Xoá kết nối</button>`:''}
+ ${c.id==='zalo'?'<a class="btn blue small" style="text-decoration:none" href="https://chat.zalo.me" target="_blank">Mở Zalo Web quét QR</a>':''}
+ </div></div>`).join('')}
+async function saveConn(id){const c=S.connections.find(x=>x.id===id),vals={};
+ for(const f of c.fields){vals[f.env]=$('conn-'+id+'-'+f.env).value.trim();
+  if(!vals[f.env])return msg('connmsg-'+id,'Còn ô trống: '+f.label,0)}
+ try{const d=await api('/api/connections/'+id,{method:'POST',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(vals)});
+  S.connections=d.connections;renderConns();renderPlats();
+  msg('connmsg-'+id,d.message,1)}catch(e){msg('connmsg-'+id,e.message,0)}}
+async function testConn(id){try{const d=await api('/api/connections/'+id+'/test',{method:'POST'});
+ msg('connmsg-'+id,d.message,d.ok===true)}catch(e){msg('connmsg-'+id,e.message,0)}}
+async function delConn(id){if(!confirm('Xoá kết nối đã lưu trong tool?'))return;
+ try{const d=await api('/api/connections/'+id+'/delete',{method:'POST'});
+ S.connections=d.connections;renderConns();renderPlats();msg('connmsg-'+id,d.message,1)}
+ catch(e){msg('connmsg-'+id,e.message,0)}}
+refresh();setInterval(()=>{if($('app').style.display!=='none')refresh()},15000);
 </script></body></html>

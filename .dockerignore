@@ -1,10 +1,4 @@
 .git
-.venv-demucs
+data
 __pycache__
 *.pyc
-data
-tests/work
-tests/*.json
-*.md
-.DS_Store
-.venv-downloader
